@@ -19,6 +19,7 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-muted: var(--sidebar-muted);
+  --color-marca-fundo: var(--marca-fundo);
   --shadow-xs: var(--sombra-xs);
   --shadow-sm: var(--sombra-sm);
   --shadow-md: var(--sombra-md);
@@ -95,6 +96,8 @@
   --chart-5: #64748b;
   --radius: 0.625rem;
   --sidebar: #0f1729;
+  /* Fundo da identidade visual (imagem da marca), igual nos dois temas. */
+  --marca-fundo: #091629;
   --sidebar-foreground: #c3cbd9;
   --sidebar-muted: #7d8aa3;
   --sidebar-primary: #6366f1;
