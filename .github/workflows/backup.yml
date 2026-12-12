@@ -1,0 +1,48 @@
+# Backup diário do banco de produção (Neon), guardado fora dele: fica como
+# artefato desta execução no GitHub por 90 dias. Restaurar: baixar o .dump
+# em Actions → Backup do banco → execução → Artifacts e seguir o README.
+#
+# Precisa do segredo BACKUP_DATABASE_URL (Settings → Secrets and variables →
+# Actions) com a conexão DIRETA do Neon (a DATABASE_URL_UNPOOLED da Vercel).
+#
+# Atenção: o GitHub pausa agendamentos de repositório sem commits há 60 dias.
+# Ele avisa por e-mail; basta reativar em Actions.
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 03:00 em São Paulo
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Instalar pg_dump 18
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-18
+
+      - name: Gerar o backup
+        env:
+          BANCO: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          test -n "$BANCO" || { echo "Falta o segredo BACKUP_DATABASE_URL."; exit 1; }
+          ARQUIVO="gestao-zm-$(TZ=America/Sao_Paulo date +%Y-%m-%d).dump"
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --no-owner --no-privileges --file="$ARQUIVO" "$BANCO"
+          ls -lh "$ARQUIVO"
+          echo "ARQUIVO=$ARQUIVO" >> "$GITHUB_ENV"
+
+      - name: Guardar o backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARQUIVO }}
+          path: ${{ env.ARQUIVO }}
+          retention-days: 90
+          if-no-files-found: error

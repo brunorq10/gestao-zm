@@ -1,0 +1,223 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --shadow-xs: var(--sombra-xs);
+  --shadow-sm: var(--sombra-sm);
+  --shadow-md: var(--sombra-md);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-texto-terciario: var(--texto-terciario);
+  /* Cores de status: significado fixo, nunca decorativo (CLAUDE.md, BRD seção 14) */
+  --color-status-atrasada: var(--status-atrasada);
+  --color-status-semana7: var(--status-semana7);
+  --color-status-entregue: var(--status-entregue);
+  --color-status-inativo: var(--status-inativo);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+
+/* Dois temas (decisão de 01/10/2026): claro é o padrão, escuro é opção.
+   A escolha fica no cookie "tema" e põe a classe .dark no <html>.
+   No claro, as cores de status são tons mais fortes do mesmo vermelho,
+   âmbar e verde — o significado é o mesmo; os tons do escuro somem no branco.
+   O menu lateral é escuro nos dois temas (identidade do sistema). */
+:root {
+  --background: #f4f6f9;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f4f8;
+  --secondary-foreground: #0f172a;
+  --muted: #f7f9fb;
+  --muted-foreground: #475569;
+  --texto-terciario: #64748b;
+  --accent: #f1f4f8;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --border: #e3e8ef;
+  --input: #d5dce6;
+  --ring: #4f46e5;
+  --status-atrasada: #dc2626;
+  --status-semana7: #b45309;
+  --status-entregue: #047857;
+  --status-inativo: #64748b;
+  --chart-1: #4f46e5;
+  --chart-2: #047857;
+  --chart-3: #b45309;
+  --chart-4: #dc2626;
+  --chart-5: #64748b;
+  --radius: 0.625rem;
+  --sidebar: #0f1729;
+  --sidebar-foreground: #c3cbd9;
+  --sidebar-muted: #7d8aa3;
+  --sidebar-primary: #6366f1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 0.06);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #6366f1;
+  --sombra-xs: 0 1px 2px rgb(15 23 42 / 0.05);
+  --sombra-sm: 0 1px 3px rgb(15 23 42 / 0.07), 0 1px 2px rgb(15 23 42 / 0.04);
+  --sombra-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
+  color-scheme: light;
+}
+
+/* Escuro (CLAUDE.md — convenções de interface) */
+.dark {
+  --background: #0d1421;
+  --foreground: #edf1f8;
+  --card: #151e33;
+  --card-foreground: #edf1f8;
+  --popover: #151e33;
+  --popover-foreground: #edf1f8;
+  --primary: #6366f1;
+  --primary-foreground: #ffffff;
+  --secondary: #1c2740;
+  --secondary-foreground: #edf1f8;
+  --muted: #131b2e;
+  --muted-foreground: #8792ab;
+  --texto-terciario: #6b7793;
+  --accent: #1c2740;
+  --accent-foreground: #edf1f8;
+  --destructive: #f87171;
+  --border: #23304d;
+  --input: #2a3858;
+  --ring: #6366f1;
+  --status-atrasada: #f87171;
+  --status-semana7: #fbbf24;
+  --status-entregue: #34d399;
+  --status-inativo: #6b7793;
+  --chart-1: #6366f1;
+  --chart-2: #34d399;
+  --chart-3: #fbbf24;
+  --chart-4: #f87171;
+  --chart-5: #8792ab;
+  --radius: 0.625rem;
+  --sidebar: #0a101b;
+  --sidebar-foreground: #aeb8cc;
+  --sidebar-muted: #66728c;
+  --sidebar-primary: #6366f1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 0.05);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1a2438;
+  --sidebar-ring: #6366f1;
+  --sombra-xs: 0 1px 2px rgb(0 0 0 / 0.25);
+  --sombra-sm: 0 1px 3px rgb(0 0 0 / 0.3);
+  --sombra-md: 0 6px 16px -4px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv11", "ss01";
+  }
+  html {
+    @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.011em;
+  }
+  /* Tabelas sem o componente <Table>: mesmo cabeçalho do componente. */
+  thead th {
+    @apply bg-muted text-xs font-medium tracking-wide text-muted-foreground uppercase;
+  }
+  /* Números alinhados em colunas (valores, datas). */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * Telas de listagem no computador (decisão de 30/11/2026): a tela ocupa a
+ * altura disponível; resumos, filtros e o cabeçalho da tabela ficam
+ * congelados e só a lista rola. A tela marca o contêiner com
+ * data-tela-fixa e a área que rola com data-rolagem (filho direto).
+ */
+@media (width >= 64rem) {
+  [data-tela-fixa] {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  [data-tela-fixa] > * {
+    flex-shrink: 0;
+  }
+  [data-tela-fixa] > [data-rolagem] {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+  /* A rolagem é da área; a tabela não cria a sua (senão o cabeçalho não congela). */
+  [data-rolagem] [data-slot="table-container"] {
+    overflow: visible;
+  }
+  [data-rolagem] thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    box-shadow: inset 0 -1px 0 var(--border);
+  }
+  /* Coluna fixa à esquerda (ex.: aluna em Trocas): o canto fica por cima de tudo. */
+  [data-rolagem] thead th:first-child {
+    z-index: 3;
+  }
+  /* Tabela dentro de tabela (parcelas em Financeiro › Por aluno): só o cabeçalho de fora fica fixo. */
+  [data-rolagem] [data-tabela="parcelas"] thead th {
+    position: static;
+    box-shadow: none;
+  }
+}

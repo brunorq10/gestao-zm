@@ -1,0 +1,1185 @@
+// Schema do Sistema de Gestão — Método ZM
+// Fonte das regras: docs/BRD.md. Convenções: BRD seção 17.
+//
+// Toda tabela de negócio carrega o bloco de autoria (criado_*, alterado_*)
+// e o bloco de cancelamento (cancelado_*, RN-86). As exceções são
+// `auditoria` e `registros_acesso`, que só recebem inserções.
+//
+// Complementos em SQL puro na migration (o Prisma não expressa):
+//   - CHECK de consistência do bloco de cancelamento
+//   - CHECK de e-mail em minúsculas
+//   - triggers que impedem DELETE/TRUNCATE (RN-86) e UPDATE nas tabelas
+//     que só recebem inserções
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Perfil {
+  // Decisão de 27/09/2026: um único perfil com acesso total por enquanto.
+  // Os perfis A/B/C do BRD (seção 2) entram como novos valores quando
+  // forem necessários (ALTER TYPE ... ADD VALUE, sem refazer tabela).
+  administrador
+  sistema // conta técnica: autora do seed e de automações; nunca faz login
+
+  @@map("perfil")
+}
+
+enum MotivoFalhaLogin {
+  senha_incorreta
+  usuario_inexistente
+  usuario_inativo
+
+  @@map("motivo_falha_login")
+}
+
+model Usuario {
+  id                      Int       @id @default(autoincrement())
+  nome                    String    @db.VarChar(120)
+  email                   String    @unique @db.VarChar(191) // sempre em minúsculas (CHECK)
+  senha_hash              String?   @db.VarChar(255) // bcrypt; null só na conta "sistema"
+  perfil                  Perfil // mudança auditada (RN-91)
+  ativo                   Boolean   @default(true) // RN-12: usuário é inativado, nunca excluído
+  // Senha atual é temporária (gerada pelo sistema no cadastro ou na
+  // redefinição): até ser trocada, o usuário só acessa a tela de troca.
+  troca_senha_obrigatoria Boolean   @default(false)
+  // Sessões emitidas antes deste instante são recusadas (inativação,
+  // cancelamento e troca/redefinição de senha — decisão de 30/11/2026).
+  sessoes_validas_desde   DateTime? @db.Timestamptz(3)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int? // null só na conta "sistema" (bootstrap)
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario? @relation("usuarios_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("usuarios_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("usuarios_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  // Relações inversas — exigência do Prisma, sem significado de negócio
+  usuarios_criados                   Usuario[]                   @relation("usuarios_criado_por")
+  usuarios_alterados                 Usuario[]                   @relation("usuarios_alterado_por")
+  usuarios_cancelados                Usuario[]                   @relation("usuarios_cancelado_por")
+  planos_criados                     Plano[]                     @relation("planos_criado_por")
+  planos_alterados                   Plano[]                     @relation("planos_alterado_por")
+  planos_cancelados                  Plano[]                     @relation("planos_cancelado_por")
+  formas_pagamento_criadas           FormaPagamento[]            @relation("formas_pagamento_criado_por")
+  formas_pagamento_alteradas         FormaPagamento[]            @relation("formas_pagamento_alterado_por")
+  formas_pagamento_canceladas        FormaPagamento[]            @relation("formas_pagamento_cancelado_por")
+  motivos_saida_criados              MotivoSaida[]               @relation("motivos_saida_criado_por")
+  motivos_saida_alterados            MotivoSaida[]               @relation("motivos_saida_alterado_por")
+  motivos_saida_cancelados           MotivoSaida[]               @relation("motivos_saida_cancelado_por")
+  motivos_nao_fechamento_criados     MotivoNaoFechamento[]       @relation("motivos_nao_fechamento_criado_por")
+  motivos_nao_fechamento_alterados   MotivoNaoFechamento[]       @relation("motivos_nao_fechamento_alterado_por")
+  motivos_nao_fechamento_cancelados  MotivoNaoFechamento[]       @relation("motivos_nao_fechamento_cancelado_por")
+  origens_lead_criadas               OrigemLead[]                @relation("origens_lead_criado_por")
+  origens_lead_alteradas             OrigemLead[]                @relation("origens_lead_alterado_por")
+  origens_lead_canceladas            OrigemLead[]                @relation("origens_lead_cancelado_por")
+  alunas_criadas                     Aluna[]                     @relation("alunas_criado_por")
+  alunas_alteradas                   Aluna[]                     @relation("alunas_alterado_por")
+  alunas_canceladas                  Aluna[]                     @relation("alunas_cancelado_por")
+  contratos_criados                  Contrato[]                  @relation("contratos_criado_por")
+  contratos_alterados                Contrato[]                  @relation("contratos_alterado_por")
+  contratos_cancelados               Contrato[]                  @relation("contratos_cancelado_por")
+  condicoes_pagamento_criadas        ContratoCondicaoPagamento[] @relation("contrato_condicoes_pagamento_criado_por")
+  condicoes_pagamento_alteradas      ContratoCondicaoPagamento[] @relation("contrato_condicoes_pagamento_alterado_por")
+  condicoes_pagamento_canceladas     ContratoCondicaoPagamento[] @relation("contrato_condicoes_pagamento_cancelado_por")
+  onboardings_criados                Onboarding[]                @relation("onboardings_criado_por")
+  onboardings_alterados              Onboarding[]                @relation("onboardings_alterado_por")
+  onboardings_cancelados             Onboarding[]                @relation("onboardings_cancelado_por")
+  fases_treino_criados               FaseTreino[]                @relation("fases_treino_criado_por")
+  fases_treino_alterados             FaseTreino[]                @relation("fases_treino_alterado_por")
+  fases_treino_cancelados            FaseTreino[]                @relation("fases_treino_cancelado_por")
+  fases_previsao_original_criados    FasePrevisaoOriginal[]      @relation("fases_previsao_original_criado_por")
+  fases_previsao_original_alterados  FasePrevisaoOriginal[]      @relation("fases_previsao_original_alterado_por")
+  fases_previsao_original_cancelados FasePrevisaoOriginal[]      @relation("fases_previsao_original_cancelado_por")
+  ajustes_fase_criados               AjusteFase[]                @relation("ajustes_fase_criado_por")
+  ajustes_fase_alterados             AjusteFase[]                @relation("ajustes_fase_alterado_por")
+  ajustes_fase_cancelados            AjusteFase[]                @relation("ajustes_fase_cancelado_por")
+  avaliacoes_posturais_criados       AvaliacaoPostural[]         @relation("avaliacoes_posturais_criado_por")
+  avaliacoes_posturais_alterados     AvaliacaoPostural[]         @relation("avaliacoes_posturais_alterado_por")
+  avaliacoes_posturais_cancelados    AvaliacaoPostural[]         @relation("avaliacoes_posturais_cancelado_por")
+  parcelas_criados                   Parcela[]                   @relation("parcelas_criado_por")
+  parcelas_alterados                 Parcela[]                   @relation("parcelas_alterado_por")
+  parcelas_cancelados                Parcela[]                   @relation("parcelas_cancelado_por")
+  recebimentos_criados               Recebimento[]               @relation("recebimentos_criado_por")
+  recebimentos_alterados             Recebimento[]               @relation("recebimentos_alterado_por")
+  recebimentos_cancelados            Recebimento[]               @relation("recebimentos_cancelado_por")
+  suspensoes_criados                 SuspensaoContrato[]         @relation("suspensoes_criado_por")
+  suspensoes_alterados               SuspensaoContrato[]         @relation("suspensoes_alterado_por")
+  suspensoes_cancelados              SuspensaoContrato[]         @relation("suspensoes_cancelado_por")
+  abandonos_criados                  Abandono[]                  @relation("abandonos_criado_por")
+  abandonos_alterados                Abandono[]                  @relation("abandonos_alterado_por")
+  abandonos_cancelados               Abandono[]                  @relation("abandonos_cancelado_por")
+  prorrogacoes_criadas               Prorrogacao[]               @relation("prorrogacoes_criado_por")
+  prorrogacoes_alteradas             Prorrogacao[]               @relation("prorrogacoes_alterado_por")
+  prorrogacoes_canceladas            Prorrogacao[]               @relation("prorrogacoes_cancelado_por")
+  categorias_despesa_criados         CategoriaDespesa[]          @relation("categorias_despesa_criado_por")
+  categorias_despesa_alterados       CategoriaDespesa[]          @relation("categorias_despesa_alterado_por")
+  categorias_despesa_cancelados      CategoriaDespesa[]          @relation("categorias_despesa_cancelado_por")
+  objecoes_criadas                   Objecao[]                   @relation("objecoes_criado_por")
+  objecoes_alteradas                 Objecao[]                   @relation("objecoes_alterado_por")
+  objecoes_canceladas                Objecao[]                   @relation("objecoes_cancelado_por")
+  leads_objecoes_criados             LeadObjecao[]               @relation("leads_objecoes_criado_por")
+  leads_objecoes_alterados           LeadObjecao[]               @relation("leads_objecoes_alterado_por")
+  leads_objecoes_cancelados          LeadObjecao[]               @relation("leads_objecoes_cancelado_por")
+  despesas_fixas_criados             DespesaFixa[]               @relation("despesas_fixas_criado_por")
+  despesas_fixas_alterados           DespesaFixa[]               @relation("despesas_fixas_alterado_por")
+  despesas_fixas_cancelados          DespesaFixa[]               @relation("despesas_fixas_cancelado_por")
+  despesas_criados                   Despesa[]                   @relation("despesas_criado_por")
+  despesas_alterados                 Despesa[]                   @relation("despesas_alterado_por")
+  despesas_cancelados                Despesa[]                   @relation("despesas_cancelado_por")
+  pausas_criadas                     Pausa[]                     @relation("pausas_criado_por")
+  pausas_alteradas                   Pausa[]                     @relation("pausas_alterado_por")
+  pausas_canceladas                  Pausa[]                     @relation("pausas_cancelado_por")
+  leads_criados                      Lead[]                      @relation("leads_criado_por")
+  leads_alterados                    Lead[]                      @relation("leads_alterado_por")
+  leads_cancelados                   Lead[]                      @relation("leads_cancelado_por")
+  interacoes_lead_criadas            InteracaoLead[]             @relation("interacoes_lead_criado_por")
+  interacoes_lead_alteradas          InteracaoLead[]             @relation("interacoes_lead_alterado_por")
+  interacoes_lead_canceladas         InteracaoLead[]             @relation("interacoes_lead_cancelado_por")
+  auditorias                         Auditoria[]
+  registros_acesso                   RegistroAcesso[]
+
+  @@index([perfil, ativo])
+  @@index([cancelado_em])
+  @@map("usuarios")
+}
+
+// RN-01. Condições congeladas no contrato no momento da venda (RN-05).
+model Plano {
+  id                             Int     @id @default(autoincrement())
+  nome                           String  @db.VarChar(100)
+  duracao_meses                  Int
+  valor_padrao                   Decimal @db.Decimal(10, 2)
+  intervalo_troca_semanas        Int     @default(8) // RN-46
+  avaliacoes_posturais_incluidas Int // RN-03, RN-52
+  inclui_dieta                   Boolean // RN-55
+  inclui_call_entrega            Boolean // RN-41, RN-54
+  fotos_exigidas_onboarding      Int // RN-36, RN-39
+  bonus                          String? @db.VarChar(255) // RN-02: bônus do plano, quando houver
+  ativo                          Boolean @default(true) // RN-06: plano é inativado, nunca excluído
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("planos_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("planos_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("planos_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  contratos       Contrato[]
+  leads_ofertados Lead[]
+
+  @@index([ativo, cancelado_em])
+  @@map("planos")
+}
+
+// RN-07, RN-59. `quitacao_na_origem` decide entrada única x parcela mensal (RN-60, RN-61).
+model FormaPagamento {
+  id                 Int     @id @default(autoincrement())
+  codigo             String  @unique @db.VarChar(40)
+  nome               String  @db.VarChar(80)
+  quitacao_na_origem Boolean // obrigatório, sem default de propósito
+  ordem              Int
+  ativo              Boolean @default(true)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("formas_pagamento_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("formas_pagamento_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("formas_pagamento_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  condicoes_pagamento ContratoCondicaoPagamento[]
+
+  recebimentos Recebimento[]
+
+  @@index([ativo, cancelado_em])
+  @@map("formas_pagamento")
+}
+
+// RN-08. Lista fechada; "Outro" exige justificativa.
+model MotivoSaida {
+  id                  Int     @id @default(autoincrement())
+  codigo              String  @unique @db.VarChar(40)
+  nome                String  @db.VarChar(80)
+  exige_justificativa Boolean @default(false)
+  ordem               Int
+  ativo               Boolean @default(true)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("motivos_saida_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("motivos_saida_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("motivos_saida_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  contratos Contrato[]
+
+  @@index([ativo, cancelado_em])
+  @@map("motivos_saida")
+}
+
+// RN-10. Lista fechada; "Outro" exige justificativa.
+model MotivoNaoFechamento {
+  id                  Int     @id @default(autoincrement())
+  codigo              String  @unique @db.VarChar(40)
+  nome                String  @db.VarChar(80)
+  exige_justificativa Boolean @default(false)
+  ordem               Int
+  ativo               Boolean @default(true)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("motivos_nao_fechamento_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("motivos_nao_fechamento_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("motivos_nao_fechamento_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  leads Lead[]
+
+  @@index([ativo, cancelado_em])
+  @@map("motivos_nao_fechamento")
+}
+
+// RN-11. Lista fechada. O código "ex_aluna" habilita o vínculo da RN-20.
+model OrigemLead {
+  id                  Int     @id @default(autoincrement())
+  codigo              String  @unique @db.VarChar(40)
+  nome                String  @db.VarChar(80)
+  // Sempre falso: só existe para a origem usar a mesma tela dos motivos (RN-11 não pede justificativa).
+  exige_justificativa Boolean @default(false)
+  ordem               Int
+  ativo               Boolean @default(true)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("origens_lead_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("origens_lead_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("origens_lead_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  leads Lead[]
+
+  @@index([ativo, cancelado_em])
+  @@map("origens_lead")
+}
+
+// ---------------------------------------------------------------------
+// Alunas e contratos (RN-21 a RN-35)
+// ---------------------------------------------------------------------
+
+// RN-30. "cancelado_rescisao" = a aluna desistiu durante a vigência
+// (na tela: "Rescindido"). Não confundir com cancelar o REGISTRO de um
+// contrato lançado errado (cancelado_em, RN-35/RN-86).
+enum Sexo {
+  masculino
+  feminino
+}
+
+enum EstadoContrato {
+  em_onboarding
+  ativo
+  pausado
+  suspenso_inadimplencia
+  encerrado
+  cancelado_rescisao
+  abandonado
+
+  @@map("estado_contrato")
+}
+
+// RN-21, RN-22. Uma aluna, vários contratos ao longo do tempo (RN-23).
+model Aluna {
+  id       Int    @id @default(autoincrement())
+  nome     String @db.VarChar(120)
+  cpf      String @unique @db.Char(11) // só dígitos; dígito verificador conferido na aplicação
+  email    String @db.VarChar(191)
+  pais     String @db.Char(2) // ISO 3166-1 alfa-2, ex.: "BR"
+  whatsapp String @db.VarChar(20) // só dígitos, com código do país
+
+  // Decisão de 28/09/2026: obrigatórios. Idade é calculada, nunca gravada.
+  data_nascimento DateTime @db.Date
+  // 04/12/2026: obrigatório no cadastro; nulo só nos anteriores ("Não informado").
+  sexo            Sexo?
+  // No Brasil: UF (sigla) e município da lista do IBGE (código + nome oficial).
+  // No exterior: estado/província e cidade em texto; código IBGE vazio.
+  estado          String   @db.VarChar(60)
+  cidade          String   @db.VarChar(120)
+  cidade_ibge     Int?
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("alunas_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("alunas_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("alunas_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  contratos Contrato[]
+  leads     Lead[]
+
+  @@index([nome])
+  @@index([sexo])
+  @@index([cancelado_em])
+  @@map("alunas")
+}
+
+// RN-23: uma venda = um contrato.
+model Contrato {
+  id                   Int  @id @default(autoincrement())
+  aluna_id             Int
+  plano_id             Int
+  contrato_anterior_id Int? // RN-33: a renovação aponta para o contrato anterior (uma renovação viva por contrato: índice parcial na migration)
+
+  // RN-05: condições do plano copiadas e congeladas no momento da venda.
+  plano_nome                     String  @db.VarChar(100)
+  plano_valor_padrao             Decimal @db.Decimal(10, 2)
+  duracao_meses                  Int
+  intervalo_troca_semanas        Int
+  avaliacoes_posturais_incluidas Int
+  inclui_dieta                   Boolean
+  inclui_call_entrega            Boolean
+  fotos_exigidas_onboarding      Int
+
+  // RN-24: base da rescisão. Diferente do padrão do plano exige justificativa (RN-87).
+  // O valor pago pela aluna (RN-25) é a soma das condições de pagamento;
+  // o líquido (RN-26) vem dos lançamentos do Financeiro (RN-63).
+  valor_vendido               Decimal @db.Decimal(10, 2)
+  valor_vendido_justificativa String?
+
+  // RN-27 a RN-29: os dois relógios, independentes. Vazios até acontecerem (RN-93).
+  data_fechamento         DateTime  @db.Date // RN-42: base dos 15 dias de onboarding parado
+  data_primeiro_pagamento DateTime? @db.Date // relógio financeiro
+  data_primeiro_treino    DateTime? @db.Date // relógio de vigência e treino (RN-40)
+
+  estado EstadoContrato @default(em_onboarding) // RN-30, RN-31
+
+  // RN-84: total de dias das pausas médicas já encerradas; soma ao fim da vigência.
+  dias_pausados    Int @default(0)
+  // 10/12/2026: total das prorrogações manuais válidas (com justificativa); soma
+  // ao fim da vigência, sem mexer no relógio das fases nem na previsão original.
+  dias_prorrogados Int @default(0)
+
+  // RN-34: todo encerramento, por qualquer via, com motivo e data.
+  data_encerramento          DateTime? @db.Date
+  motivo_saida_id            Int?
+  motivo_saida_justificativa String? // obrigatória quando o motivo exige (RN-08)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  aluna             Aluna        @relation(fields: [aluna_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plano             Plano        @relation(fields: [plano_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  motivo_saida      MotivoSaida? @relation(fields: [motivo_saida_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contrato_anterior Contrato?    @relation("renovacao", fields: [contrato_anterior_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  renovacoes        Contrato[]   @relation("renovacao")
+
+  criador    Usuario  @relation("contratos_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("contratos_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("contratos_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  condicoes_pagamento  ContratoCondicaoPagamento[]
+  onboarding           Onboarding?
+  fases                FaseTreino[]
+  previsao_original    FasePrevisaoOriginal[]
+  avaliacoes_posturais AvaliacaoPostural[]
+  parcelas             Parcela[]
+  suspensoes           SuspensaoContrato[]
+  abandonos            Abandono[]
+  pausas               Pausa[]
+  prorrogacoes         Prorrogacao[]
+  lead                 Lead?
+
+  @@index([aluna_id])
+  @@index([plano_id])
+  @@index([estado, cancelado_em])
+  @@index([data_primeiro_treino])
+  @@index([data_primeiro_pagamento])
+  @@index([motivo_saida_id])
+  @@index([contrato_anterior_id])
+  @@map("contratos")
+}
+
+// Cada parte da condição de pagamento de uma venda (ex.: entrada no Pix +
+// restante no boleto). A soma dos valores é o valor pago pela aluna (RN-25).
+model ContratoCondicaoPagamento {
+  id                       Int      @id @default(autoincrement())
+  contrato_id              Int
+  forma_pagamento_id       Int
+  quitacao_na_origem       Boolean // CONGELADA na venda: mudar a forma depois não afeta esta venda
+  valor                    Decimal  @db.Decimal(10, 2) // quanto a aluna paga nesta parte
+  quantidade_parcelas      Int // 1 = à vista
+  data_primeiro_vencimento DateTime @db.Date // à vista: data do pagamento
+  ordem                    Int
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato        Contrato       @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  forma_pagamento FormaPagamento @relation(fields: [forma_pagamento_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  criador    Usuario  @relation("contrato_condicoes_pagamento_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("contrato_condicoes_pagamento_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("contrato_condicoes_pagamento_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  parcelas Parcela[]
+
+  @@index([contrato_id, cancelado_em])
+  @@index([forma_pagamento_id])
+  @@map("contrato_condicoes_pagamento")
+}
+
+// ---------------------------------------------------------------------
+// Onboarding (RN-36 a RN-44) — etapa 3 (decisão de 28/09/2026)
+// ---------------------------------------------------------------------
+
+// RN-36: todo contrato novo abre um checklist de quatro itens, cada um com
+// data de conclusão própria. A entrega do treino inicial que encerra o
+// onboarding é a data_primeiro_treino do contrato (RN-29, RN-40) — não se
+// duplica aqui.
+model Onboarding {
+  id          Int @id @default(autoincrement())
+  contrato_id Int @unique
+
+  cadastro_mfit_em     DateTime? @db.Date // 1. cadastro realizado no MFIT
+  anamnese_em          DateTime? @db.Date // 2. anamnese e avaliação física no MFIT
+  fotos_em             DateTime? @db.Date // 3. fotos (quantidade conforme o plano, RN-39)
+  contrato_assinado_em DateTime? @db.Date // 4. contrato assinado
+
+  // RN-37, RN-43: último item + 7 dias úteis. Gravado quando o 4º item é
+  // concluído (e recalculado se as datas dos itens mudarem), para que uma
+  // mudança futura na lei de feriados não reescreva prazos antigos.
+  prazo_entrega DateTime? @db.Date
+
+  // RN-41: data da call de entrega, quando o plano inclui.
+  data_call_entrega DateTime? @db.Date
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato   Contrato @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario  @relation("onboardings_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("onboardings_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("onboardings_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([cancelado_em])
+  @@map("onboardings")
+}
+
+// RN-88. Gravada exclusivamente pela extension de lib/db. Só recebe inserções.
+model Auditoria {
+  id             BigInt   @id @default(autoincrement())
+  operacao_id    String   @db.Uuid // agrupa os campos de uma mesma alteração (RN-89)
+  tabela         String   @db.VarChar(64)
+  registro_id    Int
+  campo          String   @db.VarChar(64)
+  valor_anterior String? // serializado: Decimal como texto, data em ISO UTC
+  valor_novo     String?
+  // Motivo informado na operação, quando a regra exige (ex.: reverter
+  // cancelamento, RN-87; corrigir data retroativa, RN-58). Igual em todas
+  // as linhas da mesma operacao_id.
+  justificativa  String?
+  autor          Int
+  data_hora      DateTime @default(now()) @db.Timestamptz(3)
+
+  autor_usuario Usuario @relation(fields: [autor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tabela, registro_id, data_hora])
+  @@index([autor, data_hora])
+  @@index([data_hora])
+  @@map("auditoria")
+}
+
+// RN-90 e seção 17 (login e tentativa falha). Só recebe inserções.
+model RegistroAcesso {
+  id              BigInt            @id @default(autoincrement())
+  usuario_id      Int? // null quando o e-mail informado não existe
+  email_informado String            @db.VarChar(191)
+  sucesso         Boolean
+  motivo_falha    MotivoFalhaLogin?
+  ip              String?           @db.VarChar(45)
+  user_agent      String?           @db.VarChar(255)
+  data_hora       DateTime          @default(now()) @db.Timestamptz(3)
+
+  usuario Usuario? @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([usuario_id, data_hora])
+  @@index([data_hora])
+  @@map("registros_acesso")
+}
+
+// Fases de treino (RN-45 a RN-58). A fase N+1 nasce da entrega da fase N,
+// com dia zero na data da entrega (RN-49): a data de entrega da fase N é o
+// data_inicio da N+1 — gravada uma vez só. Fim previsto e semana 7 são
+// calculados do início (lib/regras/fases.ts), para que a correção de data
+// (RN-58) se reflita em tudo.
+model FaseTreino {
+  id          Int      @id @default(autoincrement())
+  contrato_id Int
+  numero      Int
+  data_inicio DateTime @db.Date // Fase 1: = data_primeiro_treino do contrato (RN-45)
+
+  fotos_em         DateTime? @db.Date // RN-53: fotos atualizadas para a troca
+  anamnese_em      DateTime? @db.Date // RN-53: anamnese da troca
+  montagem_em      DateTime? @db.Date // RN-48: Em montagem
+  dieta_enviada_em DateTime? @db.Date // RN-55: só em planos com dieta
+  call_entrega_em  DateTime? @db.Date // RN-54: call que entregou o treino desta fase (Fase 1: no onboarding, RN-41)
+  observacoes      String? // RN-47
+  dias_pausados    Int       @default(0) // RN-84: dias de pausa médica durante esta fase; empurram a próxima troca
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato   Contrato @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario  @relation("fases_treino_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("fases_treino_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("fases_treino_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  ajustes    AjusteFase[]
+  avaliacoes AvaliacaoPostural[]
+  pausas     Pausa[]
+
+  @@index([contrato_id, numero])
+  @@index([cancelado_em])
+  @@map("fases_treino")
+}
+
+// Seção 18: previsão original, gravada uma vez na entrega do 1º treino, para
+// todas as fases da vigência. Nunca muda — o banco só aceita o cancelamento
+// (quando a própria data do 1º treino é corrigida, RN-58).
+model FasePrevisaoOriginal {
+  id              Int      @id @default(autoincrement())
+  contrato_id     Int
+  numero          Int
+  inicio_previsto DateTime @db.Date
+  fim_previsto    DateTime @db.Date
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato   Contrato @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario  @relation("fases_previsao_original_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("fases_previsao_original_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("fases_previsao_original_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([contrato_id, numero])
+  @@map("fases_previsao_original")
+}
+
+// RN-56: ajuste no meio do ciclo, registrado na fase corrente; não mexe nas datas.
+model AjusteFase {
+  id        Int      @id @default(autoincrement())
+  fase_id   Int
+  data      DateTime @db.Date
+  descricao String
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  fase       FaseTreino @relation(fields: [fase_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario    @relation("ajustes_fase_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario?   @relation("ajustes_fase_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario?   @relation("ajustes_fase_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([fase_id])
+  @@map("ajustes_fase")
+}
+
+// RN-52: avaliação postural na fase em que acontece, contra o saldo do plano
+// (RN-03). Além do saldo, só com justificativa (RN-87).
+model AvaliacaoPostural {
+  id            Int      @id @default(autoincrement())
+  contrato_id   Int
+  fase_id       Int
+  data          DateTime @db.Date
+  alem_do_saldo Boolean  @default(false)
+  justificativa String?
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato   Contrato   @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fase       FaseTreino @relation(fields: [fase_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario    @relation("avaliacoes_posturais_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario?   @relation("avaliacoes_posturais_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario?   @relation("avaliacoes_posturais_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([contrato_id])
+  @@index([fase_id])
+  @@map("avaliacoes_posturais")
+}
+
+// RN-60 a RN-62: como a parcela nasceu.
+enum TipoParcela {
+  entrada_unica // quitação na origem: uma entrada, já quitada (RN-60)
+  mensal // recebível mensal: Pix parcelado, boleto, cartão recorrente (RN-61, RN-62)
+  cobranca_estorno // estorno da operadora vira valor devido pela aluna (RN-71)
+
+  @@map("tipo_parcela")
+}
+
+enum TipoRecebimento {
+  baixa // RN-64: pagamento recebido (manual, ou automático na quitação na origem)
+  estorno // RN-72: correção de lançamento errado; anula a baixa inteira
+  estorno_operadora // RN-71: a operadora devolveu o valor à aluna
+
+  @@map("tipo_recebimento")
+}
+
+// Parcelas geradas das partes do pagamento da venda. Saldo e situação
+// (vencida, faixa de atraso) são calculados (lib/regras/parcelas.ts).
+model Parcela {
+  id                    Int         @id @default(autoincrement())
+  contrato_id           Int
+  condicao_pagamento_id Int
+  tipo                  TipoParcela
+  numero                Int
+  total                 Int
+  vencimento            DateTime    @db.Date
+  valor                 Decimal     @db.Decimal(10, 2)
+  multa                 Decimal     @default(0) @db.Decimal(10, 2) // RN-71: parte do valor que é multa (cobrança de estorno)
+  recebimento_origem_id Int?        @unique // RN-71: o estorno da operadora que gerou esta cobrança
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato           Contrato                  @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  condicao_pagamento ContratoCondicaoPagamento @relation(fields: [condicao_pagamento_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recebimento_origem Recebimento?              @relation("cobranca_estorno", fields: [recebimento_origem_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador            Usuario                   @relation("parcelas_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador          Usuario?                  @relation("parcelas_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador         Usuario?                  @relation("parcelas_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  recebimentos Recebimento[] @relation("recebimentos_parcela")
+
+  @@index([contrato_id])
+  @@index([condicao_pagamento_id])
+  @@index([vencimento, cancelado_em])
+  @@map("parcelas")
+}
+
+// Baixas e estornos (RN-63 a RN-66, RN-71, RN-72). Estorno é registro
+// próprio, ligado à baixa que anula: os dois ficam visíveis.
+model Recebimento {
+  id                 Int             @id @default(autoincrement())
+  parcela_id         Int
+  tipo               TipoRecebimento
+  estorno_de_id      Int?            @unique
+  data               DateTime        @db.Date
+  valor              Decimal         @db.Decimal(10, 2) // principal abatido da parcela
+  valor_encargos     Decimal         @default(0) @db.Decimal(10, 2) // RN-67: encargos cobrados (decisão do Perfil B)
+  valor_liquido      Decimal?        @db.Decimal(10, 2) // RN-63: o que entrou na conta; vazio = a conferir
+  forma_pagamento_id Int
+  automatico         Boolean         @default(false) // RN-60: gerado na venda (quitação na origem)
+  observacao         String?
+  justificativa      String? // obrigatória nos estornos (RN-72, RN-87)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  parcela         Parcela        @relation("recebimentos_parcela", fields: [parcela_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  forma_pagamento FormaPagamento @relation(fields: [forma_pagamento_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  estorno_de      Recebimento?   @relation("estorno", fields: [estorno_de_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  estorno         Recebimento?   @relation("estorno")
+  cobranca        Parcela?       @relation("cobranca_estorno")
+  criador         Usuario        @relation("recebimentos_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador       Usuario?       @relation("recebimentos_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador      Usuario?       @relation("recebimentos_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([parcela_id])
+  @@index([data])
+  @@index([forma_pagamento_id])
+  @@map("recebimentos")
+}
+
+// RN-68 a RN-70: suspensão por inadimplência — manual, com data e
+// justificativa; não pausa nem prorroga nada (RN-69) e é reversível (RN-70).
+// Guarda o estado de antes para a reativação voltar a ele.
+model SuspensaoContrato {
+  id                Int            @id @default(autoincrement())
+  contrato_id       Int
+  inicio            DateTime       @db.Date
+  justificativa     String
+  estado_anterior   EstadoContrato
+  fim               DateTime?      @db.Date // reativação
+  justificativa_fim String?
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato   Contrato @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario  @relation("suspensoes_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("suspensoes_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("suspensoes_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([contrato_id])
+  @@map("suspensoes")
+}
+
+// RN-83, RN-84: pausa médica. Congela o ciclo de treino e a vigência (as
+// parcelas não mudam — decisão de 29/09/2026). Quem autoriza é o usuário que
+// registra (criado_por). No retorno, os dias pausados somam ao fim da
+// vigência (contratos.dias_pausados) e à próxima troca da fase em que a
+// pausa aconteceu (fases_treino.dias_pausados).
+model Pausa {
+  id               Int       @id @default(autoincrement())
+  contrato_id      Int
+  fase_id          Int // fase aberta quando a pausa começou
+  inicio           DateTime  @db.Date
+  previsao_retorno DateTime  @db.Date
+  motivo           String
+  retorno          DateTime? @db.Date
+  dias             Int? // retorno − início, gravado no retorno
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato   Contrato   @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fase       FaseTreino @relation(fields: [fase_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario    @relation("pausas_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario?   @relation("pausas_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario?   @relation("pausas_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([contrato_id])
+  @@index([fase_id])
+  @@map("pausas")
+}
+
+// RN-15: estados do lead. "Sem retorno" (RN-17) é calculado, não gravado:
+// lead aberto sem contato anotado há 30 dias (decisão de 29/09/2026).
+enum EstadoLead {
+  novo
+  call_agendada
+  call_realizada
+  follow_up // 11/12/2026: não fechou na call, ou ficou 30 dias sem contato
+  fechou
+  nao_fechou // exibido como "Perdido" (saiu do funil sem fechar)
+
+  @@map("estado_lead")
+}
+
+// Temperatura do lead na call (11/12/2026).
+enum TemperaturaLead {
+  quente
+  morno
+  frio
+
+  @@map("temperatura_lead")
+}
+
+// Comercial (RN-13 a RN-20): funil de leads.
+model Lead {
+  id           Int        @id @default(autoincrement())
+  nome         String     @db.VarChar(120)
+  whatsapp     String     @db.VarChar(20) // só dígitos, com código do país (mesmo formato da aluna)
+  email        String?    @db.VarChar(191)
+  pais         String?    @db.Char(2)
+  origem_id    Int // RN-11: lista fechada
+  data_entrada DateTime   @db.Date
+  estado       EstadoLead @default(novo)
+
+  call_agendada_para DateTime? @db.Timestamptz(3) // RN-14: a call é opcional
+  call_realizada_em  DateTime? @db.Date
+
+  // Desfecho: Fechou gera contrato (RN-18); Não fechou exige motivo (RN-16).
+  desfecho_em                   DateTime? @db.Date
+  contrato_id                   Int?      @unique
+  motivo_nao_fechamento_id      Int?
+  motivo_nao_fechamento_detalhe String? // obrigatório quando o motivo exige (RN-10)
+
+  aluna_id    Int? // RN-20: ex-aluna vinculada; no Fechou, a aluna cadastrada
+  observacoes String?
+
+  // Dados da call (11/12/2026). Uma segunda call sobrescreve; a auditoria guarda a anterior.
+  call_plano_id        Int?
+  call_valor_oferecido Decimal?         @db.Decimal(10, 2)
+  call_temperatura     TemperaturaLead?
+  call_anotacoes       String?
+
+  // Follow-up (11/12/2026): cadência 3, 7, 15, 30 dias e depois a cada 30
+  // (lib/regras/follow-up.ts). O próximo contato vem sugerido e pode mudar.
+  followup_inicio  DateTime? @db.Date
+  followup_proximo DateTime? @db.Date
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  origem                OrigemLead           @relation(fields: [origem_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aluna                 Aluna?               @relation(fields: [aluna_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contrato              Contrato?            @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  motivo_nao_fechamento MotivoNaoFechamento? @relation(fields: [motivo_nao_fechamento_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  call_plano            Plano?               @relation(fields: [call_plano_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador               Usuario              @relation("leads_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador             Usuario?             @relation("leads_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador            Usuario?             @relation("leads_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  interacoes InteracaoLead[]
+  objecoes   LeadObjecao[]
+
+  @@index([estado, cancelado_em])
+  @@index([call_plano_id])
+  @@index([followup_proximo])
+  @@index([origem_id])
+  @@index([aluna_id])
+  @@index([motivo_nao_fechamento_id])
+  @@index([nome])
+  @@map("leads")
+}
+
+// RN-17: contatos anotados com o lead; zeram a contagem do "Sem retorno".
+model InteracaoLead {
+  id            Int       @id @default(autoincrement())
+  lead_id       Int
+  data          DateTime  @db.Date
+  descricao     String
+  // Follow-up (11/12/2026): o dia em que este contato estava previsto. Nulo fora do follow-up.
+  previsto_para DateTime? @db.Date
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  lead       Lead     @relation(fields: [lead_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario  @relation("interacoes_lead_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("interacoes_lead_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("interacoes_lead_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([lead_id])
+  @@map("interacoes_lead")
+}
+
+/// RN-85: abandono é estado, não cancelamento. Marcação manual, reversível
+/// com justificativa (decisão de 30/09/2026). O contrato segue válido e as
+/// parcelas continuam exigíveis; as trocas saem da fila.
+model Abandono {
+  id                Int            @id @default(autoincrement())
+  contrato_id       Int
+  inicio            DateTime       @db.Date // dia em que o abandono foi constatado
+  justificativa     String
+  estado_anterior   EstadoContrato // para onde o contrato volta
+  fim               DateTime?      @db.Date // volta da aluna
+  justificativa_fim String?
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato   Contrato @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario  @relation("abandonos_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("abandonos_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("abandonos_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([contrato_id])
+  @@index([inicio])
+  @@map("abandonos")
+}
+
+// ===========================================================================
+// Saídas (despesas da consultoria) — pedido de 04/12/2026. O BRD não trata
+// despesas; regras decididas com o usuário em 04/12/2026 (docs/ADIADO.md).
+// ===========================================================================
+
+/// Como a despesa é paga (lista simples; não confundir com FormaPagamento, que é de recebimento).
+enum FormaPagamentoDespesa {
+  pix
+  boleto
+  cartao_credito
+  debito_automatico
+  transferencia
+  dinheiro
+
+  @@map("forma_pagamento_despesa")
+}
+
+/// Categoria de despesa: lista cadastrável, mesma estrutura dos motivos (tela de Motivos).
+model CategoriaDespesa {
+  id                  Int     @id @default(autoincrement())
+  codigo              String  @unique @db.VarChar(40)
+  nome                String  @db.VarChar(80)
+  // Sempre falso: só existe para usar a mesma tela dos motivos.
+  exige_justificativa Boolean @default(false)
+  ordem               Int
+  ativo               Boolean @default(true)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("categorias_despesa_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("categorias_despesa_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("categorias_despesa_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  despesas       Despesa[]
+  despesas_fixas DespesaFixa[]
+
+  @@index([ativo, cancelado_em])
+  @@map("categorias_despesa")
+}
+
+/// Despesa fixa: o molde. Gera um lançamento (Despesa) por mês, de `inicio` até `fim`.
+model DespesaFixa {
+  id                   Int                   @id @default(autoincrement())
+  descricao            String                @db.VarChar(120)
+  categoria_id         Int
+  valor                Decimal               @db.Decimal(10, 2)
+  /// 1 a 31; em mês mais curto, o último dia do mês.
+  dia_vencimento       Int
+  forma                FormaPagamentoDespesa
+  /// Automático: conta como paga no vencimento, sem ação.
+  pagamento_automatico Boolean
+  /// Primeiro mês (sempre dia 1).
+  inicio               DateTime              @db.Date
+  /// Último mês gerado (dia 1); vazio = sem fim.
+  fim                  DateTime?             @db.Date
+  observacao           String?
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("despesas_fixas_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("despesas_fixas_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("despesas_fixas_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  categoria CategoriaDespesa @relation(fields: [categoria_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  despesas  Despesa[]
+
+  @@index([cancelado_em])
+  @@map("despesas_fixas")
+}
+
+/// Lançamento de saída: avulso ou gerado de uma despesa fixa (um por mês).
+model Despesa {
+  id                   Int                   @id @default(autoincrement())
+  descricao            String                @db.VarChar(120)
+  categoria_id         Int
+  valor                Decimal               @db.Decimal(10, 2)
+  vencimento           DateTime              @db.Date
+  forma                FormaPagamentoDespesa
+  pagamento_automatico Boolean
+  /// Data do pagamento manual. Automático sem data = pago no vencimento.
+  pago_em              DateTime?             @db.Date
+  despesa_fixa_id      Int?
+  /// Mês do lançamento da despesa fixa (dia 1); vazio no avulso.
+  competencia          DateTime?             @db.Date
+  observacao           String?
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("despesas_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("despesas_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("despesas_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  categoria    CategoriaDespesa @relation(fields: [categoria_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  despesa_fixa DespesaFixa?     @relation(fields: [despesa_fixa_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// Um lançamento por mês de cada despesa fixa — mesmo cancelado, não se gera de novo.
+  @@unique([despesa_fixa_id, competencia])
+  @@index([vencimento])
+  @@index([pago_em])
+  @@index([categoria_id])
+  @@index([cancelado_em])
+  @@map("despesas")
+}
+
+/// Prorrogação manual da vigência (decisão do usuário, 10/12/2026): a vigência é
+/// fixa (RN-04), mas pode ser estendida por N dias com justificativa — por
+/// exemplo, quando o atraso nas trocas foi da consultoria. Soma em
+/// contratos.dias_prorrogados (só as não canceladas).
+model Prorrogacao {
+  id            Int    @id @default(autoincrement())
+  contrato_id   Int
+  dias          Int
+  justificativa String
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  contrato   Contrato @relation(fields: [contrato_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario  @relation("prorrogacoes_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("prorrogacoes_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("prorrogacoes_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([contrato_id])
+  @@index([cancelado_em])
+  @@map("prorrogacoes")
+}
+
+// Objeções da call (11/12/2026): lista cadastrável, mesma estrutura das
+// origens de lead (aba em Cadastros › Motivos).
+model Objecao {
+  id                  Int     @id @default(autoincrement())
+  codigo              String  @unique @db.VarChar(40)
+  nome                String  @db.VarChar(80)
+  // Sempre falso: só existe para usar a mesma tela dos motivos.
+  exige_justificativa Boolean @default(false)
+  ordem               Int
+  ativo               Boolean @default(true)
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("objecoes_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("objecoes_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("objecoes_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  leads LeadObjecao[]
+
+  @@index([ativo, cancelado_em])
+  @@map("objecoes")
+}
+
+// Objeções marcadas na call do lead. Tirar uma objeção cancela a linha (RN-86).
+model LeadObjecao {
+  id         Int @id @default(autoincrement())
+  lead_id    Int
+  objecao_id Int
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  lead       Lead     @relation(fields: [lead_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  objecao    Objecao  @relation(fields: [objecao_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  criador    Usuario  @relation("leads_objecoes_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("leads_objecoes_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("leads_objecoes_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([lead_id, cancelado_em])
+  @@index([objecao_id])
+  @@map("leads_objecoes")
+}
