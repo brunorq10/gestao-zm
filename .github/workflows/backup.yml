@@ -1,9 +1,11 @@
-# Backup diário do banco de produção (Neon), guardado fora dele: fica como
+# Backup diário do banco de produção (Supabase), guardado fora dele: fica como
 # artefato desta execução no GitHub por 90 dias. Restaurar: baixar o .dump
 # em Actions → Backup do banco → execução → Artifacts e seguir o README.
 #
 # Precisa do segredo BACKUP_DATABASE_URL (Settings → Secrets and variables →
-# Actions) com a conexão DIRETA do Neon (a DATABASE_URL_UNPOOLED da Vercel).
+# Actions) com a conexão "Session pooler" do Supabase (a mesma da
+# DATABASE_URL_UNPOOLED da Vercel). Só o schema public: os demais são do
+# próprio Supabase.
 #
 # Atenção: o GitHub pausa agendamentos de repositório sem commits há 60 dias.
 # Ele avisa por e-mail; basta reativar em Actions.
@@ -35,7 +37,7 @@ jobs:
         run: |
           test -n "$BANCO" || { echo "Falta o segredo BACKUP_DATABASE_URL."; exit 1; }
           ARQUIVO="gestao-zm-$(TZ=America/Sao_Paulo date +%Y-%m-%d).dump"
-          /usr/lib/postgresql/18/bin/pg_dump --format=custom --no-owner --no-privileges --file="$ARQUIVO" "$BANCO"
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --schema=public --no-owner --no-privileges --file="$ARQUIVO" "$BANCO"
           ls -lh "$ARQUIVO"
           echo "ARQUIVO=$ARQUIVO" >> "$GITHUB_ENV"
 

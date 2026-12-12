@@ -8,8 +8,8 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    // Migrations pedem conexão direta; no Neon (Vercel) ela vem em
-    // DATABASE_URL_UNPOOLED. O sistema em si usa DATABASE_URL (com pool).
+    // Migrations pedem conexão de sessão (Supabase: pooler, porta 5432), em
+    // DATABASE_URL_UNPOOLED. O sistema usa DATABASE_URL (pooler, porta 6543).
     url: process.env["DATABASE_URL_UNPOOLED"] ?? process.env["DATABASE_URL"],
   },
 });

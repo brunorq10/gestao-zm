@@ -52,10 +52,10 @@ e se o BRD não responder, pergunte em vez de supor.
 Server Actions cobrem o que tRPC cobriria. Estado global não é necessário.
 
 **Produção (decisão de 11/12/2026, substitui a VPS Hostinger):** Vercel,
-região São Paulo (`gru1`, em `vercel.json`), com banco **Neon** (PostgreSQL)
-pela integração da Vercel. Repositório privado no GitHub; cada push na branch
+região São Paulo (`gru1`, em `vercel.json`), com banco **Supabase**
+(PostgreSQL, região São Paulo, só o banco: Data API desligada). Repositório privado no GitHub; cada push na branch
 principal publica sozinho. O script `vercel-build` aplica as migrations
-(`DATABASE_URL_UNPOOLED`, conexão direta), roda o seed (idempotente) e faz o
+(`DATABASE_URL_UNPOOLED`, pooler de sessão), roda o seed (idempotente) e faz o
 build. Backup diário por GitHub Action (`.github/workflows/backup.yml`).
 Na Vercel, `TZ` é reservada: datas sempre com o fuso explícito no código.
 

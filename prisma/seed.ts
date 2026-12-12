@@ -142,7 +142,9 @@ async function main() {
       });
       criados.push(`administrador: ${email}`);
     }
-  });
+  // O build da Vercel roda longe do banco (EUA × São Paulo): cada consulta
+  // demora e o limite padrão de 5 s não basta (11/12/2026).
+  }, { tempoLimiteMs: 120_000 });
 
   console.log(criados.length ? `Criados:\n  ${criados.join("\n  ")}` : "Nada a criar: seed já aplicado.");
 }

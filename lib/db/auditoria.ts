@@ -126,7 +126,11 @@ function instanteAtual(): Date {
 }
 const transacaoAtual = new AsyncLocalStorage<Contexto>();
 
-export type OpcoesTransacao = { justificativa?: string };
+export type OpcoesTransacao = {
+  justificativa?: string;
+  /** Limite da transação em ms (padrão do Prisma: 5000). Só para rotinas longas, como o seed. */
+  tempoLimiteMs?: number;
+};
 
 function emTransacao<T>(fn: (tx: Cliente) => Promise<T>, opcoes: OpcoesTransacao = {}): Promise<T> {
   const atual = transacaoAtual.getStore();
@@ -137,7 +141,7 @@ function emTransacao<T>(fn: (tx: Cliente) => Promise<T>, opcoes: OpcoesTransacao
   }
   return prismaBase.$transaction(
     (tx) => transacaoAtual.run({ tx, operacaoId: randomUUID(), instante: new Date(), justificativa: opcoes.justificativa }, () => fn(tx)),
-    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, ...(opcoes.tempoLimiteMs ? { timeout: opcoes.tempoLimiteMs, maxWait: opcoes.tempoLimiteMs } : {}) },
   );
 }
 
