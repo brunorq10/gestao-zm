@@ -127,12 +127,12 @@ export default async function VisaoGeralTrocas() {
       <AbasTrocas atual="/trocas/visao-geral" />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <Quadro href="/alunas" titulo="Em carteira" valor={todas.length} detalhe="Onboarding, ativos, pausados e suspensos." />
-        <Quadro href="/alunas?status=ativo" titulo="Ativos" valor={conta(RECORTES.ativas)} detalhe="Status ativo, com treino em andamento." cor="text-status-entregue" />
-        <Quadro href="/onboarding" titulo="Em onboarding" valor={conta(RECORTES.onboarding)} detalhe="Aguardando o treino inicial." />
-        <Quadro href="/trocas?filtro=semana_7" titulo="Próximas de vencer" valor={conta(RECORTES.semana_7)} detalhe="Troca chegando." cor="text-status-semana7" />
-        <Quadro href="/trocas?filtro=atrasadas" titulo="Troca atrasada" valor={conta(RECORTES.atrasadas)} detalhe="Passou da semana 8." cor="text-status-atrasada" />
-        <Quadro href="/trocas?filtro=ultima" titulo="Última fase" valor={conta(RECORTES.ultima)} detalhe="Momento da renovação." cor="text-status-semana7" />
+        <Quadro href="/alunas" titulo="Em carteira" valor={todas.length} />
+        <Quadro href="/alunas?status=ativo" titulo="Ativos" valor={conta(RECORTES.ativas)} cor="text-status-entregue" />
+        <Quadro href="/onboarding" titulo="Em onboarding" valor={conta(RECORTES.onboarding)} />
+        <Quadro href="/trocas?filtro=semana_7" titulo="Próximas de vencer" valor={conta(RECORTES.semana_7)} cor="text-status-semana7" />
+        <Quadro href="/trocas?filtro=atrasadas" titulo="Troca atrasada" valor={conta(RECORTES.atrasadas)} cor="text-status-atrasada" />
+        <Quadro href="/trocas?filtro=ultima" titulo="Última fase" valor={conta(RECORTES.ultima)} cor="text-status-semana7" />
       </div>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -231,12 +231,11 @@ export default async function VisaoGeralTrocas() {
   );
 }
 
-function Quadro({ href, titulo, valor, detalhe, cor = "" }: { href: string; titulo: string; valor: number; detalhe: string; cor?: string }) {
+function Quadro({ href, titulo, valor, cor = "" }: { href: string; titulo: string; valor: number; cor?: string }) {
   return (
     <Link href={href} data-quadro={titulo} className="rounded-xl border bg-card p-4 shadow-xs transition-colors hover:bg-accent">
       <p className="text-xs text-muted-foreground">{titulo}</p>
       <p className={`mt-1 text-2xl font-medium tabular-nums ${valor === 0 ? "" : cor}`}>{valor}</p>
-      <p className="text-xs text-texto-terciario">{detalhe}</p>
     </Link>
   );
 }

@@ -72,19 +72,19 @@ export default async function FinanceiroPorAluna({ searchParams }: { searchParam
       <AbasFinanceiro atual="/financeiro/alunas" />
 
       <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        <Indicador titulo="Vendido" valor={formatarMoeda(vendido)} detalhe={`${filtradas.length} ${filtradas.length === 1 ? "venda" : "vendas"} nesta seleção`} />
+        <Indicador titulo="Vendido" valor={formatarMoeda(vendido)} detalhe={`${filtradas.length} ${filtradas.length === 1 ? "venda" : "vendas"}`} />
         <Indicador
           titulo="Pago"
           valor={formatarMoeda(soma("pago"))}
           detalhe={
             encargos.isZero()
-              ? "parcelas pagas destas vendas, até hoje"
-              : `parcelas pagas · + ${formatarMoeda(encargos)} de multa e juros = ${formatarMoeda(soma("pago").plus(encargos))} recebido`
+              ? undefined
+              : `+ ${formatarMoeda(encargos)} de multa e juros = ${formatarMoeda(soma("pago").plus(encargos))} recebido`
           }
           cor="text-status-entregue"
         />
-        <Indicador titulo="Falta receber" valor={formatarMoeda(soma("falta"))} detalhe="A vencer + vencido." />
-        <Indicador titulo="Vencido" valor={formatarMoeda(soma("vencido"))} detalhe={`${emAtraso} ${emAtraso === 1 ? "venda" : "vendas"} em atraso nesta seleção`} cor={soma("vencido").isZero() ? "" : "text-status-atrasada"} />
+        <Indicador titulo="Falta receber" valor={formatarMoeda(soma("falta"))} />
+        <Indicador titulo="Vencido" valor={formatarMoeda(soma("vencido"))} detalhe={`${emAtraso} ${emAtraso === 1 ? "venda" : "vendas"} em atraso`} cor={soma("vencido").isZero() ? "" : "text-status-atrasada"} />
       </div>
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -284,12 +284,12 @@ function ParcelasDaVenda({ parcelas, formas, contrato }: { parcelas: ParcelaVisa
   );
 }
 
-function Indicador({ titulo, valor, detalhe, cor = "" }: { titulo: string; valor: string; detalhe: string; cor?: string }) {
+function Indicador({ titulo, valor, detalhe, cor = "" }: { titulo: string; valor: string; detalhe?: string; cor?: string }) {
   return (
     <div className="min-w-0 rounded-xl border bg-card px-2.5 py-2.5 shadow-xs sm:px-4 sm:py-3">
       <p className="text-xs text-muted-foreground">{titulo}</p>
       <p className={`mt-0.5 text-sm font-semibold whitespace-nowrap sm:text-xl tracking-tight tabular-nums ${cor}`}>{valor}</p>
-      <p className="hidden text-xs text-texto-terciario sm:block">{detalhe}</p>
+      {detalhe && <p className="hidden text-xs text-texto-terciario sm:block">{detalhe}</p>}
     </div>
   );
 }

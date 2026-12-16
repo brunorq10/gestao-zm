@@ -78,9 +78,9 @@ export default async function ControleDeVendas({ searchParams }: { searchParams:
       <h2 className="sr-only">Vendas de {titulo}</h2>
       <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5">
         <Cartao titulo={`Vendas · ${titulo}`} valor={String(i.quantidade)} detalhe={`${i.novas} ${i.novas === 1 ? "nova" : "novas"} · ${i.renovacoes} ${i.renovacoes === 1 ? "renovação" : "renovações"}`} />
-        <Cartao titulo="Valor vendido" valor={formatarMoeda(i.vendido)} detalhe={`total a pagar pelos alunos: ${formatarMoeda(i.pagoAluna)}`} />
-        <Cartao titulo="Ticket médio" valor={formatarMoeda(i.ticket)} detalhe="valor vendido ÷ vendas" />
-        <Cartao titulo="Recebido" valor={formatarMoeda(recebido)} detalhe="com multa e juros, até hoje" cor="text-status-entregue" />
+        <Cartao titulo="Valor vendido" valor={formatarMoeda(i.vendido)} detalhe={`alunos pagam ${formatarMoeda(i.pagoAluna)}`} />
+        <Cartao titulo="Ticket médio" valor={formatarMoeda(i.ticket)} />
+        <Cartao titulo="Recebido" valor={formatarMoeda(recebido)} cor="text-status-entregue" />
         <Cartao
           titulo="A receber"
           valor={formatarMoeda(falta)}
@@ -199,12 +199,12 @@ export default async function ControleDeVendas({ searchParams }: { searchParams:
   );
 }
 
-function Cartao({ titulo, valor, detalhe, cor = "", corDetalhe = "" }: { titulo: string; valor: string; detalhe: string; cor?: string; corDetalhe?: string }) {
+function Cartao({ titulo, valor, detalhe, cor = "", corDetalhe = "" }: { titulo: string; valor: string; detalhe?: string; cor?: string; corDetalhe?: string }) {
   return (
     <div className="min-w-0 rounded-xl border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3">
       <p className="truncate text-xs text-muted-foreground">{titulo}</p>
       <p className={`mt-0.5 text-base font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-xl ${cor}`}>{valor}</p>
-      <p className={`truncate text-xs text-texto-terciario ${corDetalhe}`}>{detalhe}</p>
+      {detalhe && <p className={`truncate text-xs text-texto-terciario ${corDetalhe}`}>{detalhe}</p>}
     </div>
   );
 }
@@ -276,7 +276,6 @@ function PorMes({ anos, dados, link }: { anos: number[]; dados: ReturnType<typeo
     <section className="mb-3 overflow-clip rounded-xl border bg-card shadow-xs" data-por-mes>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 pt-3 pb-2">
         <h3 className="text-sm font-semibold">Por mês — vendido × recebido</h3>
-        <p className="text-xs text-texto-terciario">Das vendas desta seleção. Recebido: pela data do pagamento, com multa e juros. A receber: saldo das parcelas, pelo vencimento.</p>
       </div>
       <table className="w-full text-sm">
         <thead>

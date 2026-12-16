@@ -66,14 +66,14 @@ export default async function IndicadoresAlunos({ searchParams }: { searchParams
       ) : (
         <div className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <Indicador titulo="Total de alunos" valor={String(r.total)} detalhe="Cadastros válidos, com ou sem contrato." />
-            <Indicador titulo="Ativos" valor={String(r.ativos)} detalhe={`${pctDe(r.ativos)} · em onboarding, ativo, pausado ou suspenso. É a carteira de Trocas e do Comercial.`} />
-            <Indicador titulo="Em abandono" valor={String(r.abandono)} detalhe={`${pctDe(r.abandono)} · contrato ainda vale, mas o aluno sumiu.`} />
-            <Indicador titulo="Inativos" valor={String(r.inativos)} detalhe={`${pctDe(r.inativos)} · contrato encerrado, rescindido ou sem contrato.`} />
+            <Indicador titulo="Total de alunos" valor={String(r.total)} />
+            <Indicador titulo="Ativos" valor={String(r.ativos)} detalhe={pctDe(r.ativos)} />
+            <Indicador titulo="Em abandono" valor={String(r.abandono)} detalhe={pctDe(r.abandono)} />
+            <Indicador titulo="Inativos" valor={String(r.inativos)} detalhe={pctDe(r.inativos)} />
             <Indicador
               titulo="Idade média"
               valor={r.idadeMedia === null ? "—" : `${pct.format(r.idadeMedia)} anos`}
-              detalhe={`${ondeAplica[0]!.toUpperCase()}${ondeAplica.slice(1)}.`}
+              detalhe={recorte === "todos" ? undefined : `${ondeAplica[0]!.toUpperCase()}${ondeAplica.slice(1)}.`}
             />
           </div>
 
@@ -91,29 +91,29 @@ export default async function IndicadoresAlunos({ searchParams }: { searchParams
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <Secao id="status" titulo="Por status" nota="Pelo contrato mais recente de cada aluno.">
+            <Secao id="status" titulo="Por status">
               <Distribuicao grupos={r.porStatus} rotulo="Status" />
             </Secao>
             <Secao
               id="sexo"
               titulo="Por sexo"
-              nota={semSexo > 0 ? `${semSexo} ${semSexo === 1 ? "cadastro anterior" : "cadastros anteriores"} ao campo sem o sexo: edite a ficha do aluno para completar.` : "Informado no cadastro do aluno."}
+              nota={semSexo > 0 ? `${semSexo} ${semSexo === 1 ? "cadastro anterior" : "cadastros anteriores"} ao campo sem o sexo: edite a ficha do aluno para completar.` : undefined}
             >
               <Distribuicao grupos={r.porSexo} rotulo="Sexo" vazio={doRecorte === 0} />
             </Secao>
-            <Secao id="faixa" titulo="Por faixa etária" nota="Idade de hoje, pela data de nascimento.">
+            <Secao id="faixa" titulo="Por faixa etária">
               <Distribuicao grupos={r.porFaixa} rotulo="Faixa" vazio={doRecorte === 0} />
             </Secao>
-            <Secao id="plano" titulo="Por plano" nota="Plano do contrato mais recente.">
+            <Secao id="plano" titulo="Por plano">
               <Distribuicao grupos={r.porPlano} rotulo="Plano" vazio={doRecorte === 0} />
             </Secao>
-            <Secao id="pais" titulo="Por país" nota="País do cadastro.">
+            <Secao id="pais" titulo="Por país">
               <Distribuicao grupos={r.porPais} rotulo="País" vazio={doRecorte === 0} />
             </Secao>
-            <Secao id="estado" titulo="Por estado" nota="Os 10 com mais alunos; os demais em Outros.">
+            <Secao id="estado" titulo="Por estado">
               <Distribuicao grupos={r.porEstado} rotulo="Estado" vazio={doRecorte === 0} />
             </Secao>
-            <Secao id="cidade" titulo="Por cidade" nota="As 10 com mais alunos; as demais em Outros.">
+            <Secao id="cidade" titulo="Por cidade">
               <Distribuicao grupos={r.porCidade} rotulo="Cidade" vazio={doRecorte === 0} />
             </Secao>
           </div>
@@ -123,13 +123,13 @@ export default async function IndicadoresAlunos({ searchParams }: { searchParams
   );
 }
 
-function Secao({ id, titulo, nota, children }: { id: string; titulo: string; nota: string; children: React.ReactNode }) {
+function Secao({ id, titulo, nota, children }: { id: string; titulo: string; nota?: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="min-w-0 rounded-xl border bg-card shadow-xs" data-secao={id}>
       <h3 id={id} className="px-4 pt-4 text-sm font-semibold">
         {titulo}
       </h3>
-      <p className="px-4 text-xs text-texto-terciario">{nota}</p>
+      {nota && <p className="px-4 text-xs text-texto-terciario">{nota}</p>}
       <div className="overflow-x-auto p-2">{children}</div>
     </section>
   );

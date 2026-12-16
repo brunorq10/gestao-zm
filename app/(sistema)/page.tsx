@@ -110,7 +110,7 @@ function QuadroPendencia({ q }: { q: Quadro }) {
           <h3 id={`q-${q.id}`} className="font-semibold">
             {q.titulo}
           </h3>
-          <p className="text-xs text-texto-terciario">{q.pergunta}</p>
+          {q.pergunta && <p className="text-xs text-texto-terciario">{q.pergunta}</p>}
         </div>
         <div className="text-right">
           <p className={`font-medium tabular-nums ${q.numero ? "text-xl" : "text-2xl"} ${total ? COR_NUMERO[q.cor] : "text-texto-terciario"}`} data-total>

@@ -124,7 +124,7 @@ export default async function IndicadoresNegocio({ searchParams }: { searchParam
           detalhe={`${renovacao.geral.renovados} ${renovacao.geral.renovados === 1 ? "renovação" : "renovações"} · ${renovacao.geral.naoRenovados} ${renovacao.geral.naoRenovados === 1 ? "encerrou" : "encerraram"} sem renovar`}
         />
         <Indicador titulo="Conversão da call" valor={taxa(call.taxa)} detalhe={`${call.fecharam} de ${call.fecharam + call.naoFecharam} com desfecho${call.emAberto ? ` · ${call.emAberto} sem desfecho` : ""}`} />
-        <Indicador titulo="Tempo médio de onboarding" valor={dias(onboarding.mediaDias)} detalhe={`Do fechamento ao 1º treino · ${onboarding.concluidos} ${onboarding.concluidos === 1 ? "concluído" : "concluídos"}${onboarding.maiorDias !== null ? ` · maior: ${dias(onboarding.maiorDias)}` : ""}`} />
+        <Indicador titulo="Tempo médio de onboarding" valor={dias(onboarding.mediaDias)} detalhe={`${onboarding.concluidos} ${onboarding.concluidos === 1 ? "concluído" : "concluídos"}${onboarding.maiorDias !== null ? ` · maior: ${dias(onboarding.maiorDias)}` : ""}`} />
         <Indicador
           titulo="Novos × perdidos"
           valor={`${total.novas} × ${total.perdidas}`}
@@ -133,7 +133,7 @@ export default async function IndicadoresNegocio({ searchParams }: { searchParam
       </div>
 
       <div className="flex flex-col gap-4">
-        <Secao id="movimento" titulo="Alunos: novos, perdidos e carteira" nota="Perdidos: encerrados sem renovar, rescindidos e marcados como abandono no mês. Renovação não é perda nem aluno novo. Carteira: contratos em andamento no último dia do mês, por aluno.">
+        <Secao id="movimento" titulo="Alunos: novos, perdidos e carteira">
           <table className="w-full min-w-[640px] text-sm" data-tabela="movimento">
             <thead>
               <tr className="border-b text-right text-xs text-muted-foreground">
@@ -170,7 +170,6 @@ export default async function IndicadoresNegocio({ searchParams }: { searchParam
           <Secao
             id="renovacao"
             titulo="Renovação por plano"
-            nota="Pelo registro no período: renovações registradas e contratos encerrados sem renovar. A renovação conta no plano do contrato renovado. Rescisão não entra."
             vazio={renovacao.porPlano.length === 0 ? "Nenhuma renovação ou encerramento registrado no período. A taxa nasce quando os primeiros contratos chegam ao fim da vigência." : null}
           >
             <table className="w-full min-w-[480px] text-sm" data-tabela="renovacao">
@@ -202,7 +201,6 @@ export default async function IndicadoresNegocio({ searchParams }: { searchParam
           <Secao
             id="origem"
             titulo="Conversão por origem"
-            nota="Leads que entraram no período. A taxa conta só quem teve desfecho (Ganho ou Perdido); os demais, inclusive no follow-up, ficam em aberto."
             vazio={origens.length === 0 ? "Nenhum lead registrado no período. A conversão nasce do funil do Comercial." : null}
           >
             <TabelaConversao linhas={origens} />
@@ -212,7 +210,6 @@ export default async function IndicadoresNegocio({ searchParams }: { searchParam
         <Secao
           id="objecoes"
           titulo="Objeções nas calls"
-          nota="Calls realizadas no período: quantas vezes cada objeção apareceu, a parte das calls em que apareceu e quantos desses leads fecharam."
           vazio={objecoes.linhas.length === 0 ? "Nenhuma objeção registrada nas calls do período. Elas são marcadas ao registrar a call do lead." : null}
         >
           <table className="w-full min-w-[480px] text-sm" data-tabela="objecoes">
@@ -247,7 +244,6 @@ export default async function IndicadoresNegocio({ searchParams }: { searchParam
           <Secao
             id="onboarding"
             titulo="Onboarding: onde trava"
-            nota="Vendas novas com treino inicial entregue no período: média de dias do fechamento até cada item do checklist e até o 1º treino. O item mais demorado é onde trava."
             vazio={onboarding.concluidos === 0 ? "Nenhum treino inicial entregue no período." : null}
           >
             <OndeTrava itens={onboarding.itens} total={onboarding.mediaDias} />
@@ -256,7 +252,6 @@ export default async function IndicadoresNegocio({ searchParams }: { searchParam
           <Secao
             id="motivos"
             titulo="Motivos de saída"
-            nota="Encerramentos sem renovação e rescisões do período, pelo motivo da lista, e os abandonos marcados."
             vazio={motivos.length === 0 ? "Nenhuma saída no período." : null}
           >
             <table className="w-full min-w-[420px] text-sm" data-tabela="motivos">
@@ -290,13 +285,13 @@ export default async function IndicadoresNegocio({ searchParams }: { searchParam
   );
 }
 
-function Secao({ id, titulo, nota, vazio = null, children }: { id: string; titulo: string; nota: string; vazio?: string | null; children: React.ReactNode }) {
+function Secao({ id, titulo, nota, vazio = null, children }: { id: string; titulo: string; nota?: string; vazio?: string | null; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="min-w-0 rounded-xl border bg-card shadow-xs" data-secao={id}>
       <h3 id={id} className="px-4 pt-4 text-sm font-semibold">
         {titulo}
       </h3>
-      <p className="px-4 text-xs text-texto-terciario">{nota}</p>
+      {nota && <p className="px-4 text-xs text-texto-terciario">{nota}</p>}
       {vazio ? <p className="p-4 text-sm text-muted-foreground">{vazio}</p> : <div className="overflow-x-auto p-2">{children}</div>}
     </section>
   );

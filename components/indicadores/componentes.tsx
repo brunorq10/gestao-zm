@@ -53,7 +53,7 @@ export function Seta({ href, rotulo, children }: { href: string | null; rotulo: 
   );
 }
 
-export function Indicador({ titulo, valor, delta, comparacao, detalhe }: { titulo: string; valor: string; delta?: number | null; comparacao?: string; detalhe: string }) {
+export function Indicador({ titulo, valor, delta, comparacao, detalhe }: { titulo: string; valor: string; delta?: number | null; comparacao?: string; detalhe?: string }) {
   return (
     <div className="rounded-xl border bg-card shadow-xs p-4" data-indicador={titulo}>
       <p className="text-xs text-muted-foreground">{titulo}</p>
@@ -63,7 +63,7 @@ export function Indicador({ titulo, valor, delta, comparacao, detalhe }: { titul
           {delta === null || delta === undefined ? "sem base de comparação" : `${delta > 0 ? "▲" : delta < 0 ? "▼" : "="} ${pct.format(Math.abs(delta))}%`} · {comparacao}
         </p>
       )}
-      <p className="mt-1 text-xs text-texto-terciario">{detalhe}</p>
+      {detalhe && <p className="mt-1 text-xs text-texto-terciario">{detalhe}</p>}
     </div>
   );
 }

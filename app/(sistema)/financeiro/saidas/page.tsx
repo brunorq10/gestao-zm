@@ -78,15 +78,15 @@ export default async function PaginaSaidas({ searchParams }: { searchParams: Pro
           <h2 className="sr-only">Saídas de {titulo}</h2>
           <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
             <Cartao titulo={`Saídas · ${titulo}`} valor={formatarMoeda(soma(saidas))} detalhe={`${saidas.length} ${saidas.length === 1 ? "lançamento" : "lançamentos"}`} />
-            <Cartao titulo="Pagas" valor={formatarMoeda(soma(pagas))} detalhe="manual ou automático já debitado" cor="text-status-entregue" />
+            <Cartao titulo="Pagas" valor={formatarMoeda(soma(pagas))} cor="text-status-entregue" />
             <Cartao titulo="A pagar" valor={formatarMoeda(soma(aPagar))} detalhe={(() => {
                 const n = aPagar.filter((s) => s.automatico).length;
-                return n === 0 ? "todas de pagamento manual" : `${n} ${n === 1 ? "automática" : "automáticas"} no vencimento`;
+                return n === 0 ? undefined : `${n} ${n === 1 ? "automática" : "automáticas"} no vencimento`;
               })()} cor="text-status-semana7" />
             <Cartao
               titulo="Vencidas"
               valor={formatarMoeda(vencidoTotal)}
-              detalhe={vencidasAntes.length ? `inclui ${vencidasAntes.length} de meses anteriores` : "manuais não pagas"}
+              detalhe={vencidasAntes.length ? `inclui ${vencidasAntes.length} de meses anteriores` : undefined}
               cor={vencidoTotal.isZero() ? "" : "text-status-atrasada"}
             />
           </div>
@@ -210,12 +210,12 @@ function Situacao({ s, hoje }: { s: SaidaVisao; hoje: Date }) {
   return <PontoSituacao cor={COR_ESTADO_DESPESA[s.estado]}>{texto}</PontoSituacao>;
 }
 
-function Cartao({ titulo, valor, detalhe, cor = "" }: { titulo: string; valor: string; detalhe: string; cor?: string }) {
+function Cartao({ titulo, valor, detalhe, cor = "" }: { titulo: string; valor: string; detalhe?: string; cor?: string }) {
   return (
     <div className="rounded-xl border bg-card p-3 shadow-xs sm:p-4">
       <p className="text-xs text-muted-foreground">{titulo}</p>
       <p className={`mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-xl ${cor}`}>{valor}</p>
-      <p className="mt-0.5 text-xs text-texto-terciario">{detalhe}</p>
+      {detalhe && <p className="mt-0.5 text-xs text-texto-terciario">{detalhe}</p>}
     </div>
   );
 }

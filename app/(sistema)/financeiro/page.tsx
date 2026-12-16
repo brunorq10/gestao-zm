@@ -60,7 +60,7 @@ export default async function PaginaFinanceiro({ searchParams }: { searchParams:
       <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
         <Resumo titulo="Vencido" valor={formatarMoeda(soma("vencidas"))} detalhe={`${contagem.vencidas} ${contagem.vencidas === 1 ? "parcela" : "parcelas"}`} cor={contagem.vencidas > 0 ? "text-status-atrasada" : ""} />
         <Resumo titulo="Vence nos próximos 7 dias" valor={formatarMoeda(soma("vencendo"))} detalhe={`${contagem.vencendo} ${contagem.vencendo === 1 ? "parcela" : "parcelas"} · até ${formatarDiaCalendario(somarDias(hojeEmSaoPaulo(), DIAS_VENCENDO))}`} cor={contagem.vencendo > 0 ? "text-status-semana7" : ""} />
-        <Resumo titulo="Líquido a conferir" valor={String(contagem.a_conferir)} detalhe="entradas quitadas na origem sem o líquido" cor="" />
+        <Resumo titulo="Líquido a conferir" valor={String(contagem.a_conferir)} cor="" />
       </div>
 
       {alunaId && (
@@ -133,12 +133,12 @@ export default async function PaginaFinanceiro({ searchParams }: { searchParams:
   );
 }
 
-function Resumo({ titulo, valor, detalhe, cor }: { titulo: string; valor: string; detalhe: string; cor: string }) {
+function Resumo({ titulo, valor, detalhe, cor }: { titulo: string; valor: string; detalhe?: string; cor: string }) {
   return (
     <div className="min-w-0 rounded-xl border bg-card px-2.5 py-2.5 shadow-xs sm:px-4 sm:py-3">
       <p className="text-xs text-muted-foreground">{titulo}</p>
       <p className={`mt-0.5 text-sm font-semibold whitespace-nowrap sm:text-xl tracking-tight tabular-nums ${cor}`}>{valor}</p>
-      <p className="hidden text-xs text-texto-terciario sm:block">{detalhe}</p>
+      {detalhe && <p className="hidden text-xs text-texto-terciario sm:block">{detalhe}</p>}
     </div>
   );
 }

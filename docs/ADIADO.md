@@ -5,6 +5,12 @@ Cada item diz o que falta, por que ficou e quando deve ser resolvido.
 
 ---
 
+## Cartões sem explicação — 16/12/2026 (feito, aguardando aprovação)
+
+- Saíram as frases que só explicavam o cartão ou a seção (Início, Trocas,
+  indicadores de Alunos e do Comercial, Financeiro). Ficaram quantidades,
+  percentuais, valores e datas.
+
 ## Trocas a cada 60 dias e valor da parcela na venda — 16/12/2026 (feito, aguardando aprovação)
 
 - Fases e vigência em dias (ver CLAUDE.md). O aviso da Semana 7 continua no

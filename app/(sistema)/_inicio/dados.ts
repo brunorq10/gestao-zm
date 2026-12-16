@@ -23,7 +23,7 @@ import { montarFases } from "../trocas/situacao";
 export type Cor = "critico" | "atencao" | "neutro";
 export type TemaId = "trocas" | "contratos" | "onboarding" | "financeiro" | "saidas" | "comercial";
 export type Item = { chave: string | number; nome: string; detalhe: string; href: string };
-export type Quadro = { id: string; titulo: string; pergunta: string; cor: Cor; itens: Item[]; href: string; vazio: string; valor?: string; /** Número principal no lugar da quantidade de itens (ex.: total em reais). */ numero?: string };
+export type Quadro = { id: string; titulo: string; /** Só informação (ex.: data final), nunca explicação do quadro. */ pergunta?: string; cor: Cor; itens: Item[]; href: string; vazio: string; valor?: string; /** Número principal no lugar da quantidade de itens (ex.: total em reais). */ numero?: string };
 export type Evento = {
   chave: string;
   tema: TemaId;
@@ -65,7 +65,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
   const inicioMes = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1));
   const inicioProximoMes = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 1));
   const em30Iso = iso(somarDias(hoje, 29));
-  const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(hoje);
 
   const [contratosFases, contratosOnboarding, parcelas, leads, vendasDoMes, recebimentosDoMes] = await Promise.all([
     ve("gerir_fases")
@@ -232,7 +231,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         {
           id: "trocas-atrasadas",
           titulo: "Atrasadas",
-          pergunta: "Passou da semana 8 sem entrega",
           cor: "critico",
           itens: atrasadas.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: x.atual.resumo, href: trocas(x.c.id) })),
           href: "/trocas?filtro=atrasadas",
@@ -241,7 +239,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         {
           id: "semana-7",
           titulo: "Próximas de vencer",
-          pergunta: "Chegaram na semana 7",
           cor: "atencao",
           itens: semana7.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: x.atual.resumo, href: trocas(x.c.id) })),
           href: "/trocas?filtro=semana_7",
@@ -250,7 +247,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         {
           id: "fases-em-risco",
           titulo: "Não vão completar as fases",
-          pergunta: "Atraso nas trocas: o plano não cabe até o fim",
           cor: "atencao",
           itens: fases
             .filter((x) => x.visao.fasesPrevistas < x.visao.fasesDoPlano && x.vig.janela !== "encerrada")
@@ -261,7 +257,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         {
           id: "ultima-fase",
           titulo: "Última fase do plano",
-          pergunta: "Não há próxima troca: hora da renovação",
           cor: "atencao",
           itens: renovar.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: `Fase ${x.atual.numero} · vigência até ${formatarDiaCalendario(x.vig.fim)}`, href: trocas(x.c.id) })),
           href: "/trocas?filtro=ultima",
@@ -280,7 +275,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         {
           id: "vigencia-encerrada",
           titulo: "Vencidos",
-          pergunta: "Vigência encerrada: renovar ou encerrar",
           cor: "critico",
           itens: encerrar.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: `Vigência encerrada em ${formatarDiaCalendario(x.vig.fim)}`, href: `/contratos/${x.c.id}?voltar=/` })),
           href: "/trocas?filtro=encerrada",
@@ -289,7 +283,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         {
           id: "renovacao",
           titulo: "Renovação (última fase)",
-          pergunta: "Momento do contato de renovação",
           cor: "atencao",
           itens: renovar.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: `Faltam ${dias(x.vig.diasRestantes)} de vigência`, href: trocas(x.c.id) })),
           href: "/trocas?filtro=ultima",
@@ -298,7 +291,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         {
           id: "proximos-vencimento",
           titulo: "Próximos do vencimento",
-          pergunta: "Vigência termina em até 60 dias",
           cor: "neutro",
           itens: proximos60.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: `Vence em ${formatarDiaCalendario(x.vig.fim)} · faltam ${dias(x.vig.diasRestantes)}`, href: `/contratos/${x.c.id}?voltar=/` })),
           href: "/trocas/visao-geral",
@@ -430,7 +422,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         {
           id: "vencidas",
           titulo: "Parcelas vencidas",
-          pergunta: "Quanto está parado, por aluno e faixa de dias",
           cor: "critico",
           valor: soma(vencidas),
           itens: vencidas.map((p) => ({ chave: p.id, nome: p.aluna, detalhe: `${p.saldo} · vencida há ${dias(p.diasAtraso)}`, href: ficha(p.contratoId) })),
@@ -490,9 +481,9 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
       titulo: ROTULO_TEMA.saidas,
       href: "/financeiro/saidas",
       quadros: [
-        { id: "saidas-hoje", titulo: "Vence hoje", pergunta: "Inclui as já vencidas", cor: "critico", valor: total(alerta.hoje), itens: alerta.hoje.map(item), href: "/financeiro/saidas", vazio: "Nada a pagar hoje." },
-        { id: "saidas-semana", titulo: "Vence esta semana", pergunta: "De amanhã até domingo", cor: "atencao", valor: total(alerta.estaSemana), itens: alerta.estaSemana.map(item), href: "/financeiro/saidas", vazio: "Nada a pagar até domingo." },
-        { id: "saidas-proxima", titulo: "Vence na próxima semana", pergunta: "De segunda a domingo", cor: "neutro", valor: total(alerta.proximaSemana), itens: alerta.proximaSemana.map(item), href: "/financeiro/saidas", vazio: "Nada a pagar na próxima semana." },
+        { id: "saidas-hoje", titulo: "Vence hoje", cor: "critico", valor: total(alerta.hoje), itens: alerta.hoje.map(item), href: "/financeiro/saidas", vazio: "Nada a pagar hoje." },
+        { id: "saidas-semana", titulo: "Vence esta semana", cor: "atencao", valor: total(alerta.estaSemana), itens: alerta.estaSemana.map(item), href: "/financeiro/saidas", vazio: "Nada a pagar até domingo." },
+        { id: "saidas-proxima", titulo: "Vence na próxima semana", cor: "neutro", valor: total(alerta.proximaSemana), itens: alerta.proximaSemana.map(item), href: "/financeiro/saidas", vazio: "Nada a pagar na próxima semana." },
       ],
     });
   }
@@ -544,7 +535,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
       {
         id: "follow-ups",
         titulo: "Follow-ups",
-        pergunta: "Contatos atrasados e de hoje",
         cor: atrasados ? "critico" : followups.length ? "atencao" : "neutro",
         valor: atrasados ? `${atrasados} ${atrasados === 1 ? "atrasado" : "atrasados"}` : undefined,
         itens: followups.map((x) => ({
@@ -559,7 +549,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
       {
         id: "vendas-mes",
         titulo: "Total de vendas este mês",
-        pergunta: `Contratos fechados em ${nomeMes}`,
         cor: "neutro",
         itens: itensVenda,
         href: `/financeiro/vendas?mes=${mesNumero}`,
@@ -568,7 +557,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
       {
         id: "faturado-mes",
         titulo: "Total faturado este mês",
-        pergunta: "Valor vendido nas vendas do mês",
         cor: "neutro",
         numero: formatarMoeda(faturado),
         valor: `${vendasDoMes.length} ${vendasDoMes.length === 1 ? "venda" : "vendas"}`,
@@ -581,7 +569,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
       quadrosComercial.push({
         id: "recebido-mes",
         titulo: "Total recebido este mês",
-        pergunta: "Pela data do pagamento, de qualquer venda",
         cor: "neutro",
         numero: formatarMoeda(recebido),
         valor: `${baixas.length} ${baixas.length === 1 ? "pagamento" : "pagamentos"}`,
