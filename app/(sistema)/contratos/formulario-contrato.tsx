@@ -13,10 +13,11 @@ import { Label } from "@/components/ui/label";
 import { SelectNativo } from "@/components/ui/select-nativo";
 import { Textarea } from "@/components/ui/textarea";
 import { formatarMoeda } from "@/lib/formatacao";
+import { DIAS_POR_MES, diasDoIntervalo } from "@/lib/regras/fases";
 import { lerValorMonetario, valorParaCampo } from "@/lib/regras/moeda";
 import { diferencaPagoVendido, somarValorPagoAluna, valorVendido } from "@/lib/regras/valores";
 import { criarContrato, editarContrato, renovarContrato } from "./acoes";
-import { criarEsquemaContrato, MAXIMO_PARTES, parteVazia, type EntradaContrato } from "./esquema";
+import { criarEsquemaContrato, MAXIMO_PARTES, parteVazia, totalDaParte, type EntradaContrato } from "./esquema";
 import { ResumoVenda } from "./resumo-venda";
 
 export type PlanoOpcao = {
@@ -77,7 +78,7 @@ export function FormularioContrato({ alunaId, contratoId, planos, formas, inicia
   const valoresPartes = watch("partes");
 
   // Resumo ao vivo (RN-25): soma das partes válidas.
-  const partesLidas = valoresPartes.map((p) => lerValorMonetario(p.valor));
+  const partesLidas = valoresPartes.map(totalDaParte);
   const todasValidas = partesLidas.every((v) => v !== null);
   const pago = somarValorPagoAluna(partesLidas.filter((v): v is string => v !== null).map((valor) => ({ valor })));
   const diferenca = vendido !== null && todasValidas ? diferencaPagoVendido(pago, valorVendido(vendido)) : null;
@@ -165,7 +166,7 @@ export function FormularioContrato({ alunaId, contratoId, planos, formas, inicia
             <div className="rounded-lg border bg-muted/40 p-3 text-sm">
               <p className="mb-2 text-xs text-muted-foreground">Condições {edicao ? "congeladas na venda" : "que ficam congeladas no contrato"}</p>
               <p>
-                {plano.duracao_meses} meses · troca a cada {plano.intervalo_troca_semanas} semanas · {plano.avaliacoes_posturais_incluidas}{" "}
+                {plano.duracao_meses} meses ({plano.duracao_meses * DIAS_POR_MES} dias) · troca a cada {diasDoIntervalo(plano.intervalo_troca_semanas)} dias · {plano.avaliacoes_posturais_incluidas}{" "}
                 {plano.avaliacoes_posturais_incluidas === 1 ? "avaliação postural" : "avaliações posturais"} · {plano.fotos_exigidas_onboarding} fotos no onboarding
                 {plano.inclui_dieta ? " · com dieta" : ""}
                 {plano.inclui_call_entrega ? " · com call de entrega" : ""}
@@ -283,11 +284,10 @@ export function FormularioContrato({ alunaId, contratoId, planos, formas, inicia
                     </div>
                     <Campo
                       id={`partes.${i}.valor`}
-                      rotulo="Valor (R$)"
+                      rotulo={parcelas <= 1 ? "Valor (R$)" : valoresPartes[i]?.valor_informado === "parcela" ? "Valor da parcela (R$)" : "Valor total (R$)"}
                       erro={erroParte(i, "valor")}
                       registro={register(`partes.${i}.valor`)}
                       inputMode="decimal"
-                      dica="Total da parte, não da parcela."
                     />
                     <Campo
                       id={`partes.${i}.quantidade_parcelas`}
@@ -306,6 +306,17 @@ export function FormularioContrato({ alunaId, contratoId, planos, formas, inicia
                       />
                     </div>
                   </div>
+                  {parcelas > 1 && (
+                    <div className="mt-3 flex flex-col gap-2 @md:flex-row @md:items-end @md:gap-3">
+                      <Selecao id={`partes.${i}.valor_informado`} rotulo="O valor digitado é" erro={undefined} registro={register(`partes.${i}.valor_informado`)}>
+                        <option value="parcela">De cada parcela</option>
+                        <option value="total">O total desta parte</option>
+                      </Selecao>
+                      <p className="text-sm tabular-nums text-muted-foreground @md:pb-3">
+                        {partesLidas[i] ? `Total desta parte: ${formatarMoeda(new Decimal(partesLidas[i]))}` : "Preencha o valor para ver o total."}
+                      </p>
+                    </div>
+                  )}
                   {forma && (
                     <p className="mt-2 text-xs text-texto-terciario">
                       {forma.quitacao_na_origem

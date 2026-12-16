@@ -1,7 +1,8 @@
 // Dados iniciais dos cadastros base (RN-07, RN-08, RN-10, RN-11).
 //
-// Idempotente: só cria o que ainda não existe. Nunca altera registro
-// existente — mudança em cadastro é feita pela tela, com auditoria.
+// Idempotente: só cria o que ainda não existe. Nunca altera cadastro
+// existente — mudança em cadastro é feita pela tela, com auditoria. Única
+// correção: previsões de fases gravadas com a conta antiga (corrigirPrevisoes).
 // Autoria de tudo: a conta técnica "sistema".
 //
 // Planos (RN-02) não entram no seed: são cadastrados pela tela de planos,
@@ -10,6 +11,7 @@ import "dotenv/config";
 import { prismaBase } from "../lib/db/cliente";
 import { dbComo } from "../lib/db/auditoria";
 import { gerarHashSenha } from "../lib/auth/senha";
+import { previsaoOriginal } from "../lib/regras/fases";
 
 const EMAIL_SISTEMA = "sistema@sistema.local";
 
@@ -87,6 +89,47 @@ async function contaSistema() {
   });
 }
 
+/**
+ * Decisão de 16/12/2026: troca a cada 60 dias e vigência em dias. Contratos
+ * gravados com a conta antiga (56 dias) têm a previsão original cancelada, com
+ * justificativa, e regravada. Idempotente: só mexe em quem está diferente.
+ */
+async function corrigirPrevisoes(sistemaId: number) {
+  const banco = dbComo(sistemaId);
+  const contratos = await banco.contrato.findMany({
+    where: { cancelado_em: null, data_primeiro_treino: { not: null } },
+    select: {
+      id: true,
+      data_primeiro_treino: true,
+      duracao_meses: true,
+      intervalo_troca_semanas: true,
+      previsao_original: { where: { cancelado_em: null }, orderBy: { numero: "asc" }, select: { numero: true, inicio_previsto: true, fim_previsto: true } },
+    },
+  });
+  const chave = (numero: number, inicio: Date, fim: Date) => `${numero}|${inicio.getTime()}|${fim.getTime()}`;
+  let corrigidos = 0;
+  for (const c of contratos) {
+    const certa = previsaoOriginal(c.data_primeiro_treino!, c.duracao_meses, c.intervalo_troca_semanas);
+    const gravada = c.previsao_original.map((p) => chave(p.numero, p.inicio_previsto, p.fim_previsto)).join();
+    if (gravada === certa.map((p) => chave(p.numero, p.inicio, p.fim)).join()) continue;
+    const justificativa = "Regra de 16/12/2026: troca a cada 60 dias e vigência contada em dias.";
+    await banco.transacao(
+      async () => {
+        await banco.fasePrevisaoOriginal.updateMany({
+          where: { contrato_id: c.id, cancelado_em: null },
+          data: { cancelado_em: new Date(), cancelamento_justificativa: justificativa },
+        });
+        await banco.fasePrevisaoOriginal.createMany({
+          data: certa.map((p) => ({ contrato_id: c.id, numero: p.numero, inicio_previsto: p.inicio, fim_previsto: p.fim, criado_por: sistemaId })),
+        });
+      },
+      { justificativa, tempoLimiteMs: 120_000 },
+    );
+    corrigidos++;
+  }
+  console.log(`Previsões de fases: ${corrigidos} contrato(s) corrigido(s), ${contratos.length - corrigidos} já certo(s).`);
+}
+
 async function main() {
   const sistema = await contaSistema();
   const banco = dbComo(sistema.id);
@@ -147,6 +190,7 @@ async function main() {
   }, { tempoLimiteMs: 120_000 });
 
   console.log(criados.length ? `Criados:\n  ${criados.join("\n  ")}` : "Nada a criar: seed já aplicado.");
+  await corrigirPrevisoes(sistema.id);
 }
 
 main()

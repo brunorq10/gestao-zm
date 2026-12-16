@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { hojeEmSaoPaulo } from "@/lib/formatacao";
 import { diaCalendarioParaTexto } from "@/lib/regras/dia-calendario";
 import { valorParaCampo } from "@/lib/regras/moeda";
+import { valorParaEdicao } from "@/lib/regras/parcelas";
 import { comRetorno, lerRetorno } from "@/lib/retorno";
 import { PaginaFormularioContrato } from "../../pagina-formulario";
 
@@ -85,13 +86,17 @@ export default async function EditarVendaPagina({
             valor_vendido_justificativa: contrato.valor_vendido_justificativa ?? "",
             data_fechamento: diaCalendarioParaTexto(contrato.data_fechamento),
             data_primeiro_pagamento: contrato.data_primeiro_pagamento ? diaCalendarioParaTexto(contrato.data_primeiro_pagamento) : "",
-            partes: contrato.condicoes_pagamento.map((c) => ({
-              id: String(c.id),
-              forma_pagamento_id: String(c.forma_pagamento_id),
-              valor: valorParaCampo(c.valor.toFixed(2)),
-              quantidade_parcelas: String(c.quantidade_parcelas),
-              data_primeiro_vencimento: diaCalendarioParaTexto(c.data_primeiro_vencimento),
-            })),
+            partes: contrato.condicoes_pagamento.map((c) => {
+              const v = valorParaEdicao(c.valor.toFixed(2), c.quantidade_parcelas);
+              return {
+                id: String(c.id),
+                forma_pagamento_id: String(c.forma_pagamento_id),
+                valor: valorParaCampo(v.valor),
+                valor_informado: v.valor_informado,
+                quantidade_parcelas: String(c.quantidade_parcelas),
+                data_primeiro_vencimento: diaCalendarioParaTexto(c.data_primeiro_vencimento),
+              };
+            }),
             motivo_alteracao: "",
           }}
         />

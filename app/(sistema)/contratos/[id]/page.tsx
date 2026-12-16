@@ -28,7 +28,7 @@ import { AcoesAbandono } from "./acoes-abandono";
 import { HistoricoTreinos } from "./historico-treinos";
 import { EncerrarContrato } from "./encerrar";
 import { CancelarProrrogacao, ProrrogarVigencia } from "./prorrogar";
-import { fimDaVigencia } from "@/lib/regras/fases";
+import { DIAS_POR_MES, diasDoIntervalo, fimDaVigencia } from "@/lib/regras/fases";
 import { situacaoVigencia } from "@/lib/regras/vigencia";
 import { hrefCom } from "@/lib/listagem";
 
@@ -508,8 +508,8 @@ export default async function FichaContrato({
               </h2>
               <DadosFicha
                 itens={[
-                  { rotulo: "Duração", valor: `${contrato.duracao_meses} meses` },
-                  { rotulo: "Troca de treino", valor: `a cada ${contrato.intervalo_troca_semanas} semanas` },
+                  { rotulo: "Duração", valor: `${contrato.duracao_meses} meses (${contrato.duracao_meses * DIAS_POR_MES} dias)` },
+                  { rotulo: "Troca de treino", valor: `a cada ${contrato.intervalo_troca_semanas} semanas (${diasDoIntervalo(contrato.intervalo_troca_semanas)} dias)` },
                   { rotulo: "Avaliações posturais", valor: String(contrato.avaliacoes_posturais_incluidas) },
                   { rotulo: "Fotos no onboarding", valor: String(contrato.fotos_exigidas_onboarding) },
                   { rotulo: "Inclui dieta", valor: contrato.inclui_dieta ? "Sim" : "Não" },

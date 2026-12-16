@@ -30,6 +30,25 @@ export function gerarParcelas(parte: { valor: Numerico; quantidade: number; prim
   }));
 }
 
+/** Na venda, o valor digitado é o de cada parcela ou o total da parte (16/12/2026). */
+export type ValorInformado = "parcela" | "total";
+
+/** Total da parte a partir do valor da parcela: 12 × 280,00 = 3.360,00. */
+export function totalDasParcelas(valorParcela: Numerico, quantidade: number): string {
+  return new Decimal(valorParcela).times(quantidade).toFixed(2);
+}
+
+/**
+ * Parte já gravada, para edição: mostra o valor da parcela quando o total
+ * divide exato; senão o total, para não mudar centavos sem querer.
+ */
+export function valorParaEdicao(total: Numerico, quantidade: number): { valor: string; valor_informado: ValorInformado } {
+  const parcela = new Decimal(total).dividedBy(quantidade);
+  return quantidade > 1 && parcela.decimalPlaces() <= 2
+    ? { valor: parcela.toFixed(2), valor_informado: "parcela" }
+    : { valor: new Decimal(total).toFixed(2), valor_informado: "total" };
+}
+
 /** Dias antes do vencimento em que a parcela aparece como "vencendo" (seção 14; decisão de 29/09/2026). */
 export const DIAS_VENCENDO = 7;
 

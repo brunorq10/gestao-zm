@@ -6,10 +6,19 @@ import { z } from "zod";
 import { hojeEmSaoPaulo } from "@/lib/formatacao";
 import { lerDiaCalendario } from "@/lib/regras/dia-calendario";
 import { lerValorMonetario } from "@/lib/regras/moeda";
+import { totalDasParcelas, type ValorInformado } from "@/lib/regras/parcelas";
 
 // Limites contra erro de digitação, não regra de negócio.
 export const MAXIMO_PARTES = 10;
 export const MAXIMO_PARCELAS = 60;
+
+/** Total de uma parte ainda em digitação ("3360.00"); null se faltar dado válido. */
+export function totalDaParte(p: { valor: string; quantidade_parcelas: string; valor_informado: ValorInformado }): string | null {
+  const valor = lerValorMonetario(p.valor);
+  if (valor === null || p.valor_informado === "total") return valor;
+  const quantidade = p.quantidade_parcelas.trim();
+  return /^\d+$/.test(quantidade) && Number(quantidade) >= 1 ? totalDasParcelas(valor, Number(quantidade)) : null;
+}
 
 function dia(obrigatorio: string, { passadoOuHoje }: { passadoOuHoje: boolean }) {
   return z.string().transform((texto, ctx) => {
@@ -45,10 +54,13 @@ function dinheiro(obrigatorio: string) {
   });
 }
 
-const esquemaParte = z.object({
+const esquemaParte = z
+  .object({
   /** Id da parte já gravada (edição); vazio para parte nova. */
   id: z.string(),
   forma_pagamento_id: z.string().regex(/^\d+$/, "Escolha a forma de pagamento.").transform(Number),
+  /** O que foi digitado em `valor`: cada parcela ou o total (16/12/2026). */
+  valor_informado: z.enum(["parcela", "total"]),
   valor: dinheiro("Informe o valor.").refine((v) => new Decimal(v).greaterThan(0), "O valor precisa ser maior que zero."),
   quantidade_parcelas: z
     .string()
@@ -57,7 +69,9 @@ const esquemaParte = z.object({
     .refine((n) => n >= 1 && n <= MAXIMO_PARCELAS, `Entre 1 e ${MAXIMO_PARCELAS}.`),
   // À vista: data do pagamento. Parcelado: primeiro vencimento. Pode ser futura.
   data_primeiro_vencimento: dia("Informe a data.", { passadoOuHoje: false }),
-});
+  })
+  // Daqui para a frente `valor` é sempre o total da parte (RN-25).
+  .transform(({ valor_informado, ...p }) => ({ ...p, valor: valor_informado === "parcela" ? totalDasParcelas(p.valor, p.quantidade_parcelas) : p.valor }));
 
 /**
  * @param valorPadraoDoPlano devolve o valor padrão do plano escolhido
@@ -113,5 +127,5 @@ export type EntradaContrato = z.input<ReturnType<typeof criarEsquemaContrato>>;
 export type EntradaParte = EntradaContrato["partes"][number];
 
 export function parteVazia(dataHoje: string): EntradaParte {
-  return { id: "", forma_pagamento_id: "", valor: "", quantidade_parcelas: "1", data_primeiro_vencimento: dataHoje };
+  return { id: "", forma_pagamento_id: "", valor: "", valor_informado: "parcela", quantidade_parcelas: "1", data_primeiro_vencimento: dataHoje };
 }

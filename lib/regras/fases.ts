@@ -5,8 +5,38 @@ import { diasCorridosEntre } from "./dias-uteis";
 
 const DIA_MS = 86_400_000;
 
-/** Semana 7 = as duas últimas semanas da fase: dia 42 numa fase de 8 semanas (RN-50). */
-export const DIAS_ANTES_DO_FIM_PARA_SEMANA_7 = 14;
+/**
+ * Os dias são mandatórios (decisão de 16/12/2026, muda RN-28, RN-46 e RN-51):
+ * cada mês de plano vale 30 dias e cada troca de 8 semanas vale 60 dias. Assim
+ * 4 meses = 120 dias = 2 fases; 6 meses = 3; 12 meses (360 dias) = 6.
+ */
+export const DIAS_POR_MES = 30;
+
+/** Duração da fase em dias: 4 semanas = 1 mês de 30 dias (8 semanas = 60 dias). */
+export function diasDoIntervalo(intervaloSemanas: number): number {
+  return Math.round((intervaloSemanas * DIAS_POR_MES) / 4);
+}
+
+/** RN-50: a Semana 7 começa no dia 42 (duas semanas antes de completar 8 semanas corridas). */
+const diaDaSemana7 = (intervaloSemanas: number) => Math.max(0, intervaloSemanas * 7 - 14);
+
+/** Dias entre o início da Semana 7 e a troca prevista (18 numa fase de 60 dias). */
+export function antecedenciaSemana7(intervaloSemanas: number): number {
+  return diasDoIntervalo(intervaloSemanas) - diaDaSemana7(intervaloSemanas);
+}
+
+/** Fases a que o plano dá direito, uma a cada intervalo (RN-04). */
+export function fasesDoPlano(duracaoMeses: number, intervaloSemanas: number): number {
+  return Math.ceil((duracaoMeses * DIAS_POR_MES) / diasDoIntervalo(intervaloSemanas));
+}
+
+/**
+ * Máximo de fases do contrato: as do plano mais uma por intervalo INTEIRO de
+ * prorrogação manual. Adiantar uma troca ou a pausa médica não dão fase extra.
+ */
+export function limiteDeFases(duracaoMeses: number, intervaloSemanas: number, diasProrrogados = 0): number {
+  return fasesDoPlano(duracaoMeses, intervaloSemanas) + Math.floor(diasProrrogados / diasDoIntervalo(intervaloSemanas));
+}
 
 export function somarDias(data: Date, dias: number): Date {
   return new Date(data.getTime() + dias * DIA_MS);
@@ -20,10 +50,10 @@ export function somarMeses(data: Date, meses: number): Date {
   return new Date(Date.UTC(ano, mes, Math.min(data.getUTCDate(), ultimoDia)));
 }
 
-/** RN-28: a vigência conta do 1º treino; termina neste dia (1º treino + duração do plano). */
+/** RN-28: a vigência conta do 1º treino e termina neste dia: 30 dias por mês de plano. */
 export function fimDaVigencia(primeiroTreino: Date, duracaoMeses: number, diasPausados = 0): Date {
   // RN-84: a pausa médica empurra o fim da vigência pelos dias pausados.
-  return somarDias(somarMeses(primeiroTreino, duracaoMeses), diasPausados);
+  return somarDias(primeiroTreino, duracaoMeses * DIAS_POR_MES + diasPausados);
 }
 
 export type PrevisaoFase = { numero: number; inicio: Date; fim: Date };
@@ -35,7 +65,7 @@ export type PrevisaoFase = { numero: number; inicio: Date; fim: Date };
  */
 export function previsaoOriginal(primeiroTreino: Date, duracaoMeses: number, intervaloSemanas: number): PrevisaoFase[] {
   const fim = fimDaVigencia(primeiroTreino, duracaoMeses);
-  const duracao = intervaloSemanas * 7;
+  const duracao = diasDoIntervalo(intervaloSemanas);
   const fases: PrevisaoFase[] = [];
   for (let inicio = primeiroTreino, numero = 1; inicio < fim; inicio = somarDias(inicio, duracao), numero++) {
     const fimFase = somarDias(inicio, duracao);
@@ -47,6 +77,9 @@ export function previsaoOriginal(primeiroTreino: Date, duracaoMeses: number, int
 export type EstadoFase = "em_andamento" | "semana_7" | "material_recebido" | "em_montagem" | "atrasada" | "ultima" | "entregue";
 
 export type DadosFase = {
+  numero: number;
+  /** Máximo de fases do contrato (`limiteDeFases`). */
+  limiteFases: number;
   inicio: Date;
   intervaloSemanas: number;
   fimVigencia: Date;
@@ -69,7 +102,7 @@ export type SituacaoFase = {
   /** RN-51: dias desde o fim previsto sem entrega (0 = venceu hoje). Na fase entregue, atraso da entrega. */
   diasAtraso: number;
   materialRecebido: boolean;
-  /** RN-04, RN-32: a próxima troca cairia no fim da vigência ou depois — não há próxima fase. */
+  /** RN-04, RN-32: é a última fase do plano, ou a próxima troca cairia no fim da vigência ou depois. */
   ultima: boolean;
   vigenciaEncerrada: boolean;
   /** RN-04: fases que ainda serão abertas depois desta, se as trocas ocorrerem no prazo. */
@@ -77,11 +110,11 @@ export type SituacaoFase = {
 };
 
 export function situacaoFase(f: DadosFase, hoje: Date): SituacaoFase {
-  const duracao = f.intervaloSemanas * 7;
+  const duracao = diasDoIntervalo(f.intervaloSemanas);
   const pausa = f.diasPausados ?? 0;
   const fimPrevisto = somarDias(f.inicio, duracao + pausa);
-  const inicioSemana7 = somarDias(fimPrevisto, -DIAS_ANTES_DO_FIM_PARA_SEMANA_7);
-  const ultima = fimPrevisto >= f.fimVigencia;
+  const inicioSemana7 = somarDias(fimPrevisto, -antecedenciaSemana7(f.intervaloSemanas));
+  const ultima = f.numero >= f.limiteFases || fimPrevisto >= f.fimVigencia;
   const materialRecebido = f.fotos !== null && f.anamnese !== null;
   const referencia = f.entrega ?? hoje;
   const diasAtraso = Math.max(0, diasCorridosEntre(fimPrevisto, referencia));
@@ -90,7 +123,7 @@ export function situacaoFase(f: DadosFase, hoje: Date): SituacaoFase {
   // contagem parte de hoje, não da data em que deveria ter acontecido.
   const proximaTroca = !f.entrega && hoje > fimPrevisto ? hoje : fimPrevisto;
   let fasesRestantes = 0;
-  for (let i = proximaTroca; i < f.fimVigencia; i = somarDias(i, duracao)) fasesRestantes++;
+  for (let i = proximaTroca; i < f.fimVigencia && f.numero + fasesRestantes < f.limiteFases; i = somarDias(i, duracao)) fasesRestantes++;
 
   let estado: EstadoFase;
   if (f.entrega) estado = "entregue";
@@ -135,12 +168,13 @@ export function saldoAvaliacoes(incluidas: number, feitaNoOnboarding: boolean, r
  * vigência, se cada uma for feita no prazo (RN-04, RN-47). A primeira é a
  * próxima troca da fase aberta; se ela já passou, as seguintes contam de
  * hoje, como se a entrega fosse feita hoje (RN-49). Troca que cairia no fim
- * da vigência ou depois não existe (RN-32).
+ * da vigência ou depois não existe (RN-32), nem além de `maximo` (fases que o
+ * plano ainda dá direito).
  */
-export function trocasProjetadas(proximaTroca: Date, intervaloSemanas: number, fimVigencia: Date, hoje: Date): Date[] {
-  if (proximaTroca >= fimVigencia) return [];
-  const duracao = intervaloSemanas * 7;
+export function trocasProjetadas(proximaTroca: Date, intervaloSemanas: number, fimVigencia: Date, hoje: Date, maximo: number): Date[] {
+  if (proximaTroca >= fimVigencia || maximo <= 0) return [];
+  const duracao = diasDoIntervalo(intervaloSemanas);
   const trocas = [proximaTroca];
-  for (let i = somarDias(proximaTroca > hoje ? proximaTroca : hoje, duracao); i < fimVigencia; i = somarDias(i, duracao)) trocas.push(i);
+  for (let i = somarDias(proximaTroca > hoje ? proximaTroca : hoje, duracao); i < fimVigencia && trocas.length < maximo; i = somarDias(i, duracao)) trocas.push(i);
   return trocas;
 }

@@ -216,7 +216,7 @@ export default async function VisaoGeralTrocas() {
                         <p className="text-xs text-muted-foreground tabular-nums">
                           Fase {l.fase!.numero + 1} · {l.fase!.trocaPrevista} · {l.plano}
                         </p>
-                        {/* RN-50: no dia 56 sem entrega a troca já conta como atrasada. */}
+                        {/* RN-50: no dia 60 sem entrega a troca já conta como atrasada. */}
                         {l.fase!.estado === "atrasada" && <p className="text-xs font-medium text-status-atrasada">Atrasada: vence hoje sem entrega</p>}
                       </li>
                     ))}

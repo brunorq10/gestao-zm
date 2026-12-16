@@ -4,6 +4,7 @@ import Decimal from "decimal.js";
 import { AvisoCancelado, DadosFicha, FichaCadastro } from "@/components/cadastro/ficha-cadastro";
 import { SituacaoRegistro } from "@/components/cadastro/situacao-registro";
 import { formatarMoeda } from "@/lib/formatacao";
+import { DIAS_POR_MES, diasDoIntervalo } from "@/lib/regras/fases";
 import { valorParaCampo } from "@/lib/regras/moeda";
 import { alterarAtivacaoPlano, cancelarPlano, reverterCancelamentoPlano } from "./acoes";
 import { FormularioPlano } from "./formulario-plano";
@@ -44,8 +45,8 @@ export function FichaPlano({ plano, podeEditar, aoFechar }: { plano: PlanoLinha;
             itens={[
               { rotulo: "Situação", valor: <SituacaoRegistro ativo={plano.ativo} cancelado={plano.cancelado_em !== null} /> },
               { rotulo: "Valor padrão", valor: formatarMoeda(new Decimal(plano.valor_padrao)) },
-              { rotulo: "Duração", valor: `${plano.duracao_meses} ${plano.duracao_meses === 1 ? "mês" : "meses"}` },
-              { rotulo: "Troca de treino", valor: `a cada ${plano.intervalo_troca_semanas} semanas` },
+              { rotulo: "Duração", valor: `${plano.duracao_meses} ${plano.duracao_meses === 1 ? "mês" : "meses"} (${plano.duracao_meses * DIAS_POR_MES} dias)` },
+              { rotulo: "Troca de treino", valor: `a cada ${plano.intervalo_troca_semanas} semanas (${diasDoIntervalo(plano.intervalo_troca_semanas)} dias)` },
               { rotulo: "Avaliações posturais", valor: String(plano.avaliacoes_posturais_incluidas) },
               { rotulo: "Fotos no onboarding", valor: String(plano.fotos_exigidas_onboarding) },
               { rotulo: "Inclui dieta", valor: simNao(plano.inclui_dieta) },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lerDiaCalendario } from "./dia-calendario";
-import { encargosSugeridos, faixaAtraso, gerarParcelas, situacaoParcela } from "./parcelas";
+import { encargosSugeridos, faixaAtraso, gerarParcelas, situacaoParcela, totalDasParcelas, valorParaEdicao } from "./parcelas";
 
 const d = (t: string) => lerDiaCalendario(t)!;
 const t = (x: Date) => x.toISOString().slice(0, 10);
@@ -83,5 +83,19 @@ describe("encargos sugeridos (RN-67)", () => {
   });
   it("sem atraso, sem encargos", () => {
     expect(encargosSugeridos("900", 0).total.toFixed(2)).toBe("0.00");
+  });
+});
+
+describe("valor da parcela ou total, na venda (16/12/2026)", () => {
+  it("12 × 280,00 = 3.360,00, e as parcelas geradas saem de 280,00", () => {
+    const total = totalDasParcelas("280.00", 12);
+    expect(total).toBe("3360.00");
+    const g = gerarParcelas({ valor: total, quantidade: 12, primeiroVencimento: new Date("2026-12-03T00:00:00Z"), quitacaoNaOrigem: false });
+    expect(new Set(g.map((x) => x.valor.toFixed(2)))).toEqual(new Set(["280.00"]));
+  });
+  it("edição: mostra a parcela se divide exato; senão o total, sem mudar centavos", () => {
+    expect(valorParaEdicao("3360.00", 12)).toEqual({ valor: "280.00", valor_informado: "parcela" });
+    expect(valorParaEdicao("280.00", 12)).toEqual({ valor: "280.00", valor_informado: "total" });
+    expect(valorParaEdicao("1000.00", 1)).toEqual({ valor: "1000.00", valor_informado: "total" });
   });
 });

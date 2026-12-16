@@ -5,6 +5,17 @@ Cada item diz o que falta, por que ficou e quando deve ser resolvido.
 
 ---
 
+## Trocas a cada 60 dias e valor da parcela na venda — 16/12/2026 (feito, aguardando aprovação)
+
+- Fases e vigência em dias (ver CLAUDE.md). O aviso da Semana 7 continua no
+  dia 42, agora 18 dias antes da troca: confirmar se deve mudar.
+- O seed, que roda a cada publicação, cancela e regrava a previsão original
+  de quem foi gravado com 56 dias (só quem está diferente).
+- Venda: com mais de uma parcela, escolhe-se se o valor digitado é de cada
+  parcela (padrão) ou o total. Vendas gravadas com o valor errado se corrigem
+  em Editar venda.
+- Conferir se o contrato assinado fala em meses: 12 meses passam a valer 360 dias.
+
 ## Trocas: ordenar pelo nome — 11/12/2026 (feito, aguardando aprovação)
 
 - Padrão: a troca mais atrasada no topo (atrasadas por dias de atraso, depois

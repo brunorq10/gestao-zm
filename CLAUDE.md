@@ -124,8 +124,16 @@ Armazenados separadamente. **Nunca derivados um do outro.**
 
 ### Semana 7 é calculada, não informada (RN-50)
 Dia 42 após o início da fase → status "Semana 7".
-Dia 56 sem entrega → status "Atrasada", com contagem de dias.
+Dia 60 sem entrega → status "Atrasada", com contagem de dias.
 Acontece independentemente de a aluna avisar. É o coração do sistema.
+
+### Troca e vigência contam em dias (decisão de 16/12/2026)
+Muda RN-04, RN-28, RN-46 e RN-51 do BRD. Troca de 8 semanas = **60 dias**;
+mês de plano = **30 dias** (4 meses = 120 dias = 2 fases; 6 = 3; 12 = 360
+dias = 6). O contrato nunca passa das fases do plano, mesmo com troca
+adiantada; prorrogação manual só dá fase extra a cada 60 dias inteiros.
+Use `diasDoIntervalo`, `fimDaVigencia` e `limiteDeFases`
+(`lib/regras/fases.ts`), nunca `semanas * 7`. Parcelas seguem mensais.
 
 ### Previsão original e prevista recalculada coexistem
 Ao entregar o primeiro treino, o sistema grava as datas previstas de
@@ -184,7 +192,7 @@ use estas definições (e as funções citadas); nome diferente = conta diferent
   sem líquido conferido entra pelo bruto até a conferência.
   **Saldo** = entradas − saídas. **Previsto receber** = soma das parcelas com
   vencimento no mês.
-- **Fim da vigência**: 1º treino + duração do plano + dias de pausa médica +
+- **Fim da vigência**: 1º treino + duração do plano (30 dias por mês) + dias de pausa médica +
   dias de prorrogação manual (`dias_pausados + dias_prorrogados` em toda
   chamada de `fimDaVigencia`/`situacaoVigencia`). Fases e previsão original não
   usam a prorrogação. **Fases que cabem** contam da próxima troca possível

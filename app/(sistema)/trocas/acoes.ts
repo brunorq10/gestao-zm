@@ -10,7 +10,7 @@ import { cancelarPrevisaoOriginal, gravarPrevisaoOriginal } from "@/lib/fases/gr
 import { formatarDiaCalendario, hojeEmSaoPaulo } from "@/lib/formatacao";
 import { lerDiaCalendario } from "@/lib/regras/dia-calendario";
 import { diasCorridosEntre } from "@/lib/regras/dias-uteis";
-import { fimDaVigencia, saldoAvaliacoes, situacaoFase } from "@/lib/regras/fases";
+import { fimDaVigencia, limiteDeFases, saldoAvaliacoes, situacaoFase } from "@/lib/regras/fases";
 
 type Resultado = { ok: true } | { ok: false; erro: string; campos?: Partial<Record<string, string>> };
 
@@ -88,6 +88,8 @@ async function carregarFase(banco: DbAuditado, faseId: number) {
   const fimVigencia = fimDaVigencia(c.data_primeiro_treino, c.duracao_meses, c.dias_pausados + c.dias_prorrogados);
   const situacao = situacaoFase(
     {
+      numero: fase.numero,
+      limiteFases: limiteDeFases(c.duracao_meses, c.intervalo_troca_semanas, c.dias_prorrogados),
       inicio: fase.data_inicio,
       intervaloSemanas: c.intervalo_troca_semanas,
       fimVigencia,

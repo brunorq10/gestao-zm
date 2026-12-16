@@ -1,13 +1,13 @@
 // Tempo de contrato (RN-28: a vigência conta do 1º treino). Função pura.
 import { diasCorridosEntre } from "./dias-uteis";
-import { fimDaVigencia, somarDias, somarMeses } from "./fases";
+import { DIAS_POR_MES, fimDaVigencia, somarDias } from "./fases";
 
 /** Janelas de "próximas do vencimento", em dias até o fim da vigência (decisão de 29/09/2026). */
 export type JanelaVencimento = "encerrada" | "ate_30" | "ate_60" | "ate_90";
 
 export type SituacaoVigencia = {
   fim: Date;
-  /** Mês do contrato em curso (1 = primeiro mês); limitado à duração. */
+  /** Mês do contrato em curso, de 30 dias (1 = primeiro mês); limitado à duração. */
   mesAtual: number;
   duracaoMeses: number;
   /** Percentual da vigência já decorrido (0 a 100). */
@@ -26,8 +26,7 @@ export function situacaoVigencia(primeiroTreino: Date, duracaoMeses: number, hoj
   // Mesma leitura das Trocas de treino: no dia do fim a vigência já está encerrada.
   const diasRestantes = diasCorridosEntre(hoje, fim);
 
-  let mesAtual = 1;
-  while (mesAtual < duracaoMeses && somarMeses(primeiroTreino, mesAtual) <= efetivo) mesAtual++;
+  const mesAtual = Math.min(duracaoMeses, Math.floor(decorridos / DIAS_POR_MES) + 1);
 
   const janela: JanelaVencimento | null =
     diasRestantes <= 0 ? "encerrada" : diasRestantes <= 30 ? "ate_30" : diasRestantes <= 60 ? "ate_60" : diasRestantes <= 90 ? "ate_90" : null;

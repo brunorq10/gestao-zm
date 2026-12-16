@@ -4,11 +4,11 @@ import Decimal from "decimal.js";
 import { cn } from "cn";
 import { formatarDiaCalendario, formatarMoeda } from "@/lib/formatacao";
 import { lerDiaCalendario } from "@/lib/regras/dia-calendario";
-import { lerValorMonetario } from "@/lib/regras/moeda";
-import { gerarParcelas } from "@/lib/regras/parcelas";
+import { gerarParcelas, type ValorInformado } from "@/lib/regras/parcelas";
+import { totalDaParte } from "./esquema";
 import type { FormaOpcao, PlanoOpcao } from "./formulario-contrato";
 
-type ParteDigitada = { forma_pagamento_id: string; valor: string; quantidade_parcelas: string; data_primeiro_vencimento: string };
+type ParteDigitada = { forma_pagamento_id: string; valor: string; valor_informado: ValorInformado; quantidade_parcelas: string; data_primeiro_vencimento: string };
 
 type Props = {
   plano: PlanoOpcao | undefined;
@@ -80,7 +80,7 @@ export function ResumoVenda({ plano, vendido, pago, diferenca, partes, formas, c
 }
 
 function ResumoParte({ numero, parte, forma }: { numero: number; parte: ParteDigitada; forma: FormaOpcao | undefined }) {
-  const valor = lerValorMonetario(parte.valor);
+  const valor = totalDaParte(parte);
   const textoQtd = parte.quantidade_parcelas.trim();
   const quantidade = /^\d+$/.test(textoQtd) && Number(textoQtd) >= 1 ? Number(textoQtd) : null;
   const primeiro = lerDiaCalendario(parte.data_primeiro_vencimento);

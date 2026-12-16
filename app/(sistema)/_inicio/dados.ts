@@ -9,7 +9,7 @@ import type { UsuarioAtual } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { formatarDataHora, formatarDiaCalendario, formatarMoeda } from "@/lib/formatacao";
 import { diaCalendarioParaTexto, lerDiaCalendario } from "@/lib/regras/dia-calendario";
-import { DIAS_ANTES_DO_FIM_PARA_SEMANA_7, fimDaVigencia, previsaoOriginal, somarDias, trocasProjetadas } from "@/lib/regras/fases";
+import { antecedenciaSemana7, fimDaVigencia, previsaoOriginal, somarDias, trocasProjetadas } from "@/lib/regras/fases";
 import { DIAS_VENCENDO } from "@/lib/regras/parcelas";
 import { alertasDeSaidas } from "@/lib/regras/despesas";
 import { situacaoVigencia } from "@/lib/regras/vigencia";
@@ -163,7 +163,7 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
       // o relógio: as datas só existem depois do retorno (RN-84).
       if (x.c.estado !== "pausado") {
         const ativo = x.c.estado === "ativo"; // suspenso: troca bloqueada, não é a fazer
-        const lista = trocasProjetadas(lerDiaCalendario(x.atual.trocaIso)!, x.c.intervalo_troca_semanas, x.vig.fim, hoje);
+        const lista = trocasProjetadas(lerDiaCalendario(x.atual.trocaIso)!, x.c.intervalo_troca_semanas, x.vig.fim, hoje, x.visao.limiteFases - x.atual.numero);
         lista.forEach((dia, i) => {
           const numero = x.atual.numero + 1 + i;
           const ultima = i === lista.length - 1;
@@ -182,7 +182,7 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
             vence: ativo && i === 0,
           });
           // A Semana 7 da fase que termina nesta troca (RN-50).
-          const s7 = i === 0 ? x.atual.semana7Iso : iso(somarDias(dia, -DIAS_ANTES_DO_FIM_PARA_SEMANA_7));
+          const s7 = i === 0 ? x.atual.semana7Iso : iso(somarDias(dia, -antecedenciaSemana7(x.c.intervalo_troca_semanas)));
           eventos.push({
             chave: `s7-${x.c.id}-${numero - 1}`,
             tema: "trocas",
@@ -338,7 +338,7 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
           eventos.push({
             chave: `est-s7-${x.c.id}-${f.numero - 1}`,
             tema: "trocas",
-            data: iso(somarDias(f.inicio, -DIAS_ANTES_DO_FIM_PARA_SEMANA_7)),
+            data: iso(somarDias(f.inicio, -antecedenciaSemana7(x.c.intervalo_troca_semanas))),
             tipo: "Início da Semana 7",
             nome: x.c.aluna.nome,
             detalhe: `Fase ${f.numero - 1} — estimada: o treino inicial ainda não foi entregue`,

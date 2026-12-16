@@ -2,7 +2,7 @@
 // ficha do contrato e na fila de trocas.
 import { formatarDiaCalendario } from "@/lib/formatacao";
 import { diaCalendarioParaTexto } from "@/lib/regras/dia-calendario";
-import { desvioDaPrevisao, fimDaVigencia, previsaoOriginal, saldoAvaliacoes, situacaoFase, somarDias, type EstadoFase, type SituacaoFase } from "@/lib/regras/fases";
+import { desvioDaPrevisao, fasesDoPlano, fimDaVigencia, limiteDeFases, saldoAvaliacoes, situacaoFase, somarDias, type EstadoFase, type SituacaoFase } from "@/lib/regras/fases";
 import type { ItemFase } from "./acoes";
 
 export type CorFase = "neutro" | "atencao" | "critico" | "positivo";
@@ -93,6 +93,8 @@ export type FasesVisao = {
   fasesPrevistas: number;
   /** RN-04: quantas fases o plano tem, se as trocas ocorrerem no prazo (duração ÷ intervalo). */
   fasesDoPlano: number;
+  /** Máximo de fases do contrato (plano + prorrogações de um intervalo inteiro). */
+  limiteFases: number;
   fasesRestantes: number;
   avaliacoes: { incluidas: number; onboarding: string | null; registradas: number; saldo: number };
   fases: FaseVisao[]; // mais recente primeiro
@@ -141,6 +143,7 @@ export function montarFases(c: Datas, hoje: Date): FasesVisao {
   const fimVigencia = fimDaVigencia(c.data_primeiro_treino, c.duracao_meses, c.dias_pausados + c.dias_prorrogados);
   // Pausa em andamento: o relógio para no início dela (RN-84).
   const agora = c.pausaAberta && c.pausaAberta < hoje ? c.pausaAberta : hoje;
+  const limiteFases = limiteDeFases(c.duracao_meses, c.intervalo_troca_semanas, c.dias_prorrogados);
   const original = new Map(c.previsao_original.map((p) => [p.numero, p.inicio_previsto]));
   const porNumero = [...c.fases].sort((a, b) => a.numero - b.numero);
 
@@ -148,6 +151,8 @@ export function montarFases(c: Datas, hoje: Date): FasesVisao {
     const entrega = porNumero[i + 1]?.data_inicio ?? null;
     const s = situacaoFase(
       {
+        numero: f.numero,
+        limiteFases,
         inicio: f.data_inicio,
         intervaloSemanas: c.intervalo_troca_semanas,
         fimVigencia,
@@ -214,7 +219,8 @@ export function montarFases(c: Datas, hoje: Date): FasesVisao {
     vigenciaInicio: formatarDiaCalendario(c.data_primeiro_treino),
     vigenciaFim: formatarDiaCalendario(fimVigencia),
     fasesPrevistas: (ultima?.visao.numero ?? 0) + (ultima?.situacao.fasesRestantes ?? 0),
-    fasesDoPlano: previsaoOriginal(c.data_primeiro_treino, c.duracao_meses, c.intervalo_troca_semanas).length,
+    fasesDoPlano: fasesDoPlano(c.duracao_meses, c.intervalo_troca_semanas),
+    limiteFases,
     fasesRestantes: ultima?.situacao.fasesRestantes ?? 0,
     avaliacoes: {
       incluidas: c.avaliacoes_posturais_incluidas,
