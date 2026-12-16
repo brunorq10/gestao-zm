@@ -189,7 +189,7 @@ function DetalheFase({
           <div>
             <h3 className="font-semibold">Fase {fase.numero} — atual</h3>
             <p className="mt-1" id="situacao-fase">
-              <SituacaoTexto cor={fase.cor}>{fase.resumo}</SituacaoTexto>
+              <SituacaoTexto cor={fase.cor}>{fase.vigenciaEncerrada ? fase.resumo : `Ativa · ${fase.resumo}`}</SituacaoTexto>
             </p>
           </div>
         </div>

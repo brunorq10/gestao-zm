@@ -7,16 +7,21 @@ import type { ItemFase } from "./acoes";
 
 export type CorFase = "neutro" | "atencao" | "critico" | "positivo";
 
-/** RN-48 e BRD seção 14: a cor tem significado fixo. */
-export const ROTULO_ESTADO_FASE: Record<EstadoFase, string> = {
-  em_andamento: "Em andamento",
-  semana_7: "Semana 7",
-  material_recebido: "Material recebido",
-  em_montagem: "Em montagem",
-  atrasada: "Atrasada",
-  ultima: "Última fase",
+/**
+ * A fase atual é sempre "Ativa" (pedido de 16/12/2026): material e montagem
+ * são do treino da PRÓXIMA fase e aparecem só no resumo. Os estados internos
+ * (RN-48) continuam os mesmos.
+ */
+const ROTULO_ESTADO_FASE: Record<EstadoFase, string> = {
+  em_andamento: "Ativa",
+  semana_7: "Ativa",
+  material_recebido: "Ativa",
+  em_montagem: "Ativa",
+  atrasada: "Ativa · troca atrasada",
+  ultima: "Ativa · última fase",
   entregue: "Entregue",
 };
+/** BRD seção 14: a cor tem significado fixo. */
 export const COR_ESTADO_FASE: Record<EstadoFase, CorFase> = {
   em_andamento: "neutro",
   semana_7: "atencao",
@@ -42,9 +47,13 @@ export function resumoFase(s: SituacaoFase, entrega: Date | null, fimVigencia: D
     case "atrasada":
       return s.diasAtraso === 0 ? `Atrasada — a troca venceu hoje (${troca})` : `Atrasada há ${dias(s.diasAtraso)} (troca era em ${troca})`;
     case "em_andamento":
-      return `Em andamento — dia ${s.dia} · Semana 7 em ${formatarDiaCalendario(s.inicioSemana7)}`;
-    default:
-      return `${ROTULO_ESTADO_FASE[s.estado]} — troca em ${troca}`;
+      return `Dia ${s.dia} da fase · Semana 7 em ${formatarDiaCalendario(s.inicioSemana7)}`;
+    case "semana_7":
+      return `Semana 7 — troca em ${troca}`;
+    case "material_recebido":
+      return `Material da troca recebido — troca em ${troca}`;
+    case "em_montagem":
+      return `Próximo treino em montagem — troca em ${troca}`;
   }
 }
 
@@ -177,7 +186,7 @@ export function montarFases(c: Datas, hoje: Date): FasesVisao {
       inicioIso: diaCalendarioParaTexto(f.data_inicio),
       limiteIso: diaCalendarioParaTexto(limite < hoje ? limite : hoje),
       estado: s.estado,
-      rotulo: ROTULO_ESTADO_FASE[s.estado],
+      rotulo: s.estado === "ultima" && s.vigenciaEncerrada ? "Vigência encerrada" : ROTULO_ESTADO_FASE[s.estado],
       cor: COR_ESTADO_FASE[s.estado],
       resumo: resumoFase(s, entrega, fimVigencia),
       aberta: entrega === null,
