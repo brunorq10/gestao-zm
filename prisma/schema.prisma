@@ -122,6 +122,9 @@ model Usuario {
   prorrogacoes_criadas               Prorrogacao[]               @relation("prorrogacoes_criado_por")
   prorrogacoes_alteradas             Prorrogacao[]               @relation("prorrogacoes_alterado_por")
   prorrogacoes_canceladas            Prorrogacao[]               @relation("prorrogacoes_cancelado_por")
+  demandas_concluidas_criadas        DemandaConcluida[]          @relation("demandas_concluidas_criado_por")
+  demandas_concluidas_alteradas      DemandaConcluida[]          @relation("demandas_concluidas_alterado_por")
+  demandas_concluidas_canceladas     DemandaConcluida[]          @relation("demandas_concluidas_cancelado_por")
   categorias_despesa_criados         CategoriaDespesa[]          @relation("categorias_despesa_criado_por")
   categorias_despesa_alterados       CategoriaDespesa[]          @relation("categorias_despesa_alterado_por")
   categorias_despesa_cancelados      CategoriaDespesa[]          @relation("categorias_despesa_cancelado_por")
@@ -1182,4 +1185,28 @@ model LeadObjecao {
   @@index([lead_id, cancelado_em])
   @@index([objecao_id])
   @@map("leads_objecoes")
+}
+
+// "Fazer hoje" do Início (16/12/2026): demanda marcada como feita. Vale só no
+// dia em que foi marcada; não dá baixa nem entrega treino. Desfazer cancela a
+// linha (RN-86). A chave é a da demanda calculada (ex.: "parcela-12").
+model DemandaConcluida {
+  id    Int      @id @default(autoincrement())
+  chave String   @db.VarChar(60)
+  dia   DateTime @db.Date
+
+  criado_em                  DateTime  @default(now()) @db.Timestamptz(3)
+  criado_por                 Int
+  alterado_em                DateTime? @db.Timestamptz(3)
+  alterado_por               Int?
+  cancelado_em               DateTime? @db.Timestamptz(3)
+  cancelado_por              Int?
+  cancelamento_justificativa String?
+
+  criador    Usuario  @relation("demandas_concluidas_criado_por", fields: [criado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alterador  Usuario? @relation("demandas_concluidas_alterado_por", fields: [alterado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador Usuario? @relation("demandas_concluidas_cancelado_por", fields: [cancelado_por], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([dia, cancelado_em])
+  @@map("demandas_concluidas")
 }

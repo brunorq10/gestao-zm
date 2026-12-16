@@ -40,6 +40,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-suave: var(--primary-suave);
+  --color-primary-suave-texto: var(--primary-suave-texto);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -73,6 +75,9 @@
   --popover: #ffffff;
   --popover-foreground: #0f172a;
   --primary: #4f46e5;
+  /* Roxo claro: botões secundários de ação e filtro escolhido (Início). */
+  --primary-suave: #eeeefd;
+  --primary-suave-texto: #4f46e5;
   --primary-foreground: #ffffff;
   --secondary: #f1f4f8;
   --secondary-foreground: #0f172a;
@@ -121,6 +126,8 @@
   --popover: #151e33;
   --popover-foreground: #edf1f8;
   --primary: #6366f1;
+  --primary-suave: #262c5a;
+  --primary-suave-texto: #c7d2fe;
   --primary-foreground: #ffffff;
   --secondary: #1c2740;
   --secondary-foreground: #edf1f8;

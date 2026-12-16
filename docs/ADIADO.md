@@ -5,6 +5,20 @@ Cada item diz o que falta, por que ficou e quando deve ser resolvido.
 
 ---
 
+## Início com layout novo — 16/12/2026 (feito, aguardando aprovação)
+
+- Pendências: saudação com a contagem, faixa de resumo por área, "Fazer hoje",
+  "Próximos dias", bloco de Trocas com filtros e linha do tempo de 6 semanas.
+  Os quadros de Contratos, Financeiro (7 e 30 dias), Saídas e totais do mês
+  ficaram no fim da tela (decisão do usuário). "Parcelas vencidas" e
+  "Follow-ups" saíram: estão no resumo e em "Fazer hoje".
+- Caixinha (decisão do usuário): tabela `demandas_concluidas`, vale só no dia.
+  Não dá baixa nem entrega treino; se a demanda seguir em aberto, volta no dia
+  seguinte. Desfazer cancela a linha.
+- Regras de texto e posição em `lib/regras/inicio.ts`. Cores: as variáveis do
+  projeto, mais `--primary-suave` e `--primary-suave-texto`.
+- `app/(sistema)/error.tsx`: aviso de erro com "Tentar de novo" em toda tela.
+
 ## Cartões sem explicação — 16/12/2026 (feito, aguardando aprovação)
 
 - Saíram as frases que só explicavam o cartão ou a seção (Início, Trocas,

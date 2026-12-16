@@ -9,6 +9,7 @@ import type { UsuarioAtual } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { formatarDataHora, formatarDiaCalendario, formatarMoeda } from "@/lib/formatacao";
 import { diaCalendarioParaTexto, lerDiaCalendario } from "@/lib/regras/dia-calendario";
+import { diaComSemana } from "@/lib/regras/inicio";
 import { antecedenciaSemana7, fimDaVigencia, previsaoOriginal, somarDias, trocasProjetadas } from "@/lib/regras/fases";
 import { DIAS_VENCENDO } from "@/lib/regras/parcelas";
 import { alertasDeSaidas } from "@/lib/regras/despesas";
@@ -36,7 +37,17 @@ export type Evento = {
   vence: boolean;
   /** Já aconteceu (troca entregue, parcela paga): aparece no calendário, não é a fazer. */
   feito?: boolean;
+  /** Só informa (ex.: contrato suspenso, troca bloqueada): nunca é "a fazer". */
+  informativo?: boolean;
+  /** Como a demanda aparece em "Fazer hoje" e "Próximos dias". Sem ela, fica só no Calendário. */
+  acao?: { titulo: string; botao: string; futuro: string; complemento?: string; href?: string };
 };
+/** Uma coluna da faixa de resumo do Início. */
+export type ResumoArea = { id: "trocas" | "financeiro" | "onboarding" | "comercial"; titulo: string; href: string; numero: number; descricao: string; detalhe: string; cor: Cor; /** O detalhe fala de atraso; o número, do total. */ detalheCritico?: boolean };
+export type LinhaTroca = { chave: number; nome: string; situacao: string; dataIso: string; href: string };
+/** Um filtro do bloco Trocas de treino do Início. */
+export type FiltroTroca = { id: string; rotulo: string; coluna: string; href: string; vazio: string; linhas: LinhaTroca[] };
+export type Demandas = { temas: Tema[]; eventos: Evento[]; resumo: ResumoArea[]; filtrosTroca: FiltroTroca[] };
 export type Tema = { id: TemaId; titulo: string; href: string; quadros: Quadro[] };
 
 export const ROTULO_TEMA: Record<TemaId, string> = {
@@ -49,6 +60,9 @@ export const ROTULO_TEMA: Record<TemaId, string> = {
 };
 export const ORDEM_TEMAS: TemaId[] = ["trocas", "contratos", "onboarding", "financeiro", "saidas", "comercial"];
 
+/** Preparo do próximo treino, enquanto a troca não chega (RN-48). */
+const MATERIAL: Partial<Record<string, string>> = { material_recebido: "Material recebido", em_montagem: "Próximo treino em montagem" };
+
 const dias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
 const iso = (d: Date) => diaCalendarioParaTexto(d);
 /** Dia (calendário de São Paulo) de um instante, para a call agendada. */
@@ -56,10 +70,10 @@ const diaEmSaoPaulo = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: 
 
 /** "A fazer hoje": cai hoje, ou já passou e continua em aberto. */
 export function aFazerHoje(e: Evento, hojeIso: string) {
-  return !e.feito && (e.data === hojeIso || (e.vence && e.data < hojeIso));
+  return !e.feito && !e.informativo && (e.data === hojeIso || (e.vence && e.data < hojeIso));
 }
 
-export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promise<{ temas: Tema[]; eventos: Evento[] }> {
+export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promise<Demandas> {
   const ve = (p: Permissao) => pode(usuario.perfil, p);
   const hojeIso = iso(hoje);
   const inicioMes = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1));
@@ -128,6 +142,8 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
 
   const temas: Tema[] = [];
   const eventos: Evento[] = [];
+  const resumo: ResumoArea[] = [];
+  let filtrosTroca: FiltroTroca[] = [];
 
   // ---- Trocas de treino e contratos (RN-32, RN-50, RN-51, RN-84) ----
   if (ve("gerir_fases")) {
@@ -179,6 +195,8 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
                 : `Entrega da Fase ${numero}, se as trocas anteriores forem no prazo${ultima ? " · última fase: renovação" : ""}${bloqueio}`,
             href: trocas(x.c.id),
             vence: ativo && i === 0,
+            informativo: !ativo,
+            ...(i === 0 && { acao: { titulo: `Entregar a Fase ${numero}`, botao: "Abrir troca", futuro: "Troca de treino" } }),
           });
           // A Semana 7 da fase que termina nesta troca (RN-50).
           const s7 = i === 0 ? x.atual.semana7Iso : iso(somarDias(dia, -antecedenciaSemana7(x.c.intervalo_troca_semanas)));
@@ -191,6 +209,8 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
             detalhe: `Fase ${numero - 1}: pedir fotos e anamnese${bloqueio}`,
             href: trocas(x.c.id),
             vence: false,
+            informativo: !ativo,
+            ...(i === 0 && { acao: { titulo: "Pedir fotos e anamnese", botao: "Abrir troca", futuro: "Pedir fotos e anamnese" } }),
           });
         });
       }
@@ -204,6 +224,7 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
           detalhe: "Renovar ou encerrar o contrato",
           href: `/contratos/${x.c.id}?voltar=/`,
           vence: true,
+          acao: { titulo: "Renovar ou encerrar o contrato", botao: "Abrir contrato", futuro: "Fim da vigência" },
         });
       }
       if (x.pausa) {
@@ -216,6 +237,7 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
           detalhe: "Registrar o retorno da pausa médica",
           href: trocas(x.c.id),
           vence: true,
+          acao: { titulo: "Registrar o retorno da pausa", botao: "Abrir pausa", futuro: "Retorno da pausa" },
         });
       }
     }
@@ -223,46 +245,22 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
     const atrasadas = fases.filter((x) => x.atual.estado === "atrasada").sort((a, b) => b.atual.diasAtraso - a.atual.diasAtraso);
     const semana7 = fases.filter((x) => ["semana_7", "material_recebido", "em_montagem"].includes(x.atual.estado)).sort((a, b) => a.atual.trocaIso.localeCompare(b.atual.trocaIso));
     const renovar = fases.filter((x) => x.atual.estado === "ultima" && x.vig.janela !== "encerrada").sort((a, b) => a.vig.diasRestantes - b.vig.diasRestantes);
-    temas.push({
+    const emRisco = fases.filter((x) => x.visao.fasesPrevistas < x.visao.fasesDoPlano && x.vig.janela !== "encerrada").sort((a, b) => a.vig.fim.getTime() - b.vig.fim.getTime());
+    const linha = (x: (typeof fases)[number], situacao: string, dataIso = x.atual.trocaIso): LinhaTroca => ({ chave: x.c.id, nome: x.c.aluna.nome, situacao, dataIso, href: trocas(x.c.id) });
+    filtrosTroca = [
+      { id: "atrasadas", rotulo: "Atrasadas", coluna: "Prevista para", href: "/trocas?filtro=atrasadas", vazio: "Nenhuma troca atrasada.", linhas: atrasadas.map((x) => linha(x, `Fase ${x.atual.numero}`)) },
+      { id: "proximas", rotulo: "Próximas de vencer", coluna: "Troca em", href: "/trocas?filtro=semana_7", vazio: "Nenhuma troca perto de vencer.", linhas: semana7.map((x) => linha(x, `Fase ${x.atual.numero} · ${MATERIAL[x.atual.estado] ?? "Semana 7"}`)) },
+      { id: "risco", rotulo: "Não vão completar as fases", coluna: "Vigência até", href: "/trocas/visao-geral", vazio: "Todos completam as fases do plano.", linhas: emRisco.map((x) => linha(x, `Fará ${x.visao.fasesPrevistas} de ${x.visao.fasesDoPlano} fases`, iso(x.vig.fim))) },
+      { id: "ultima", rotulo: "Última fase do plano", coluna: "Vigência até", href: "/trocas?filtro=ultima", vazio: "Ninguém na última fase.", linhas: renovar.map((x) => linha(x, `Fase ${x.atual.numero} · renovação`, iso(x.vig.fim))) },
+    ];
+    resumo.push({
       id: "trocas",
       titulo: ROTULO_TEMA.trocas,
       href: "/trocas",
-      quadros: [
-        {
-          id: "trocas-atrasadas",
-          titulo: "Atrasadas",
-          cor: "critico",
-          itens: atrasadas.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: x.atual.resumo, href: trocas(x.c.id) })),
-          href: "/trocas?filtro=atrasadas",
-          vazio: "Nenhuma troca atrasada.",
-        },
-        {
-          id: "semana-7",
-          titulo: "Próximas de vencer",
-          cor: "atencao",
-          itens: semana7.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: x.atual.resumo, href: trocas(x.c.id) })),
-          href: "/trocas?filtro=semana_7",
-          vazio: "Ninguém na semana 7.",
-        },
-        {
-          id: "fases-em-risco",
-          titulo: "Não vão completar as fases",
-          cor: "atencao",
-          itens: fases
-            .filter((x) => x.visao.fasesPrevistas < x.visao.fasesDoPlano && x.vig.janela !== "encerrada")
-            .map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: `Fará ${x.visao.fasesPrevistas} de ${x.visao.fasesDoPlano} fases · vigência até ${x.visao.vigenciaFim}`, href: trocas(x.c.id) })),
-          href: "/trocas/visao-geral",
-          vazio: "Todos completam as fases do plano.",
-        },
-        {
-          id: "ultima-fase",
-          titulo: "Última fase do plano",
-          cor: "atencao",
-          itens: renovar.map((x) => ({ chave: x.c.id, nome: x.c.aluna.nome, detalhe: `Fase ${x.atual.numero} · vigência até ${formatarDiaCalendario(x.vig.fim)}`, href: trocas(x.c.id) })),
-          href: "/trocas?filtro=ultima",
-          vazio: "Ninguém na última fase.",
-        },
-      ],
+      numero: atrasadas.length || semana7.length,
+      descricao: atrasadas.length ? (atrasadas.length === 1 ? "atrasada" : "atrasadas") : semana7.length === 1 ? "próxima de vencer" : "próximas de vencer",
+      detalhe: `${atrasadas.length ? `${semana7.length} ${semana7.length === 1 ? "próxima" : "próximas"} de vencer` : "Nenhuma atrasada"}, ${renovar.length} na última fase`,
+      cor: atrasadas.length ? "critico" : semana7.length ? "atencao" : "neutro",
     });
 
     const encerrar = fases.filter((x) => x.vig.janela === "encerrada" && x.c.estado !== "pausado");
@@ -359,6 +357,7 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
           detalhe: "Entregar o treino inicial: 7 dias úteis",
           href: ficha(x.c.id),
           vence: true,
+          acao: { titulo: "Montar o primeiro treino", botao: "Montar treino", futuro: "Entregar o primeiro treino" },
         });
       } else {
         eventos.push({
@@ -370,9 +369,22 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
           detalhe: `${x.r.texto}`,
           href: ficha(x.c.id),
           vence: true,
+          acao: { titulo: "Completar o onboarding", botao: "Abrir onboarding", futuro: "Completar o onboarding" },
         });
       }
     }
+    const travados = lista.filter((x) => x.s.pendenciaAtiva || x.s.atrasoDiasUteis > 0).length;
+    const prazos = lista.flatMap((x) => (x.c.onboarding!.prazo_entrega && x.c.onboarding!.prazo_entrega >= hoje ? [x.c.onboarding!.prazo_entrega] : [])).sort((a, b) => a.getTime() - b.getTime());
+    resumo.push({
+      id: "onboarding",
+      titulo: ROTULO_TEMA.onboarding,
+      href: "/onboarding",
+      numero: lista.length,
+      descricao: "em andamento",
+      detalhe: travados ? `${travados} ${travados === 1 ? "parado ou com prazo vencido" : "parados ou com prazo vencido"}` : prazos[0] ? `Próximo prazo: ${formatarDiaCalendario(prazos[0])}` : lista.length ? "Aguardando os dados do aluno" : "Nenhum aluno esperando treino",
+      cor: "neutro",
+      detalheCritico: travados > 0,
+    });
     // A categoria Onboarding saiu das Pendências (pedido de 30/11/2026); os
     // prazos continuam no Calendário.
   }
@@ -406,6 +418,14 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
         detalhe: `${p.saldo} · ${p.rotulo}`,
         href: ficha(p.contratoId),
         vence: true,
+        acao: {
+          titulo: "Cobrar mensalidade",
+          botao: "Abrir cobrança",
+          futuro: "Mensalidade vence",
+          complemento: p.saldo,
+          // A lista de parcelas do aluno, onde se registra a baixa.
+          href: p.alunaId ? `/financeiro?aluna=${p.alunaId}` : undefined,
+        },
       });
     }
     const vencidas = vistas.filter((p) => p.estado === "vencida").sort((a, b) => b.diasAtraso - a.diasAtraso);
@@ -414,20 +434,20 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
     // ("vencendo": de hoje até hoje + DIAS_VENCENDO), com as datas escritas.
     const semana = aVencer.filter((p) => p.estado === "vencendo");
     const em30 = aVencer.filter((p) => p.vencimentoIso >= hojeIso && p.vencimentoIso <= em30Iso);
+    resumo.push({
+      id: "financeiro",
+      titulo: ROTULO_TEMA.financeiro,
+      href: vencidas.length ? "/financeiro?filtro=vencidas" : "/financeiro",
+      numero: vencidas.length,
+      descricao: "em atraso",
+      detalhe: vencidas.length ? `${soma(vencidas)} ${vencidas.length === 1 ? "vencido" : "vencidos"}` : `${soma(semana)} vencem até ${formatarDiaCalendario(somarDias(hoje, DIAS_VENCENDO))}`,
+      cor: vencidas.length ? "critico" : "neutro",
+    });
     temas.push({
       id: "financeiro",
       titulo: ROTULO_TEMA.financeiro,
       href: "/financeiro",
       quadros: [
-        {
-          id: "vencidas",
-          titulo: "Parcelas vencidas",
-          cor: "critico",
-          valor: soma(vencidas),
-          itens: vencidas.map((p) => ({ chave: p.id, nome: p.aluna, detalhe: `${p.saldo} · vencida há ${dias(p.diasAtraso)}`, href: ficha(p.contratoId) })),
-          href: "/financeiro?filtro=vencidas",
-          vazio: "Nenhuma parcela vencida.",
-        },
         {
           id: "vence-semana",
           titulo: "Vence nos próximos 7 dias",
@@ -474,7 +494,7 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
     };
     const total = (l: typeof lista) => formatarMoeda(l.reduce((t, x) => t.plus(x.valor.toFixed(2)), new Decimal(0)));
     for (const x of lista) {
-      eventos.push({ chave: `saida-${x.id}`, tema: "saidas", data: iso(x.vencimento), tipo: "Saída a pagar", nome: x.descricao, detalhe: formatarMoeda(x.valor), href: saidas(x.vencimento), vence: true });
+      eventos.push({ chave: `saida-${x.id}`, tema: "saidas", data: iso(x.vencimento), tipo: "Saída a pagar", nome: x.descricao, detalhe: formatarMoeda(x.valor), href: saidas(x.vencimento), vence: true, acao: { titulo: "Pagar conta", botao: "Abrir saída", futuro: "Conta a pagar", complemento: formatarMoeda(x.valor) } });
     }
     temas.push({
       id: "saidas",
@@ -503,17 +523,26 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
           detalhe: `Call às ${formatarDataHora(x.l.call_agendada_para).slice(11)} · ${x.v.origem}`,
           href: lead(x.l.id),
           vence: true,
+          acao: { titulo: "Fazer a call", botao: "Abrir lead", futuro: "Call", complemento: `às ${formatarDataHora(x.l.call_agendada_para).slice(11)}` },
         });
       }
       // Follow-up (11/12/2026): o próximo contato entra na agenda e fica até ser feito.
       if (x.v.etapa === "follow_up" && x.v.proximoIso) {
-        eventos.push({ chave: `followup-${x.l.id}`, tema: "comercial", data: x.v.proximoIso, tipo: "Follow-up", nome: x.l.nome, detalhe: `Contato de follow-up · ${x.v.origem}`, href: lead(x.l.id), vence: true });
+        eventos.push({ chave: `followup-${x.l.id}`, tema: "comercial", data: x.v.proximoIso, tipo: "Follow-up", nome: x.l.nome, detalhe: `Contato de follow-up · ${x.v.origem}`, href: lead(x.l.id), vence: true, acao: { titulo: "Retornar contato", botao: "Abrir contato", futuro: "Retornar contato" } });
       }
     }
-    const followups = vistos
-      .filter((x) => x.v.etapa === "follow_up" && (x.v.prazo?.prazo === "atrasado" || x.v.prazo?.prazo === "hoje"))
-      .sort((a, b) => (a.v.proximoIso ?? "").localeCompare(b.v.proximoIso ?? "") || a.l.nome.localeCompare(b.l.nome, "pt-BR"));
-    const atrasados = followups.filter((x) => x.v.prazo?.prazo === "atrasado").length;
+    const contatos = eventos.filter((e) => e.tema === "comercial").sort((a, b) => a.data.localeCompare(b.data));
+    const contatosAtrasados = contatos.filter((e) => e.data < hojeIso).length;
+    resumo.push({
+      id: "comercial",
+      titulo: ROTULO_TEMA.comercial,
+      href: "/comercial",
+      numero: contatos.length,
+      descricao: contatos.length === 1 ? "contato marcado" : "contatos marcados",
+      detalhe: contatosAtrasados ? `${contatosAtrasados} ${contatosAtrasados === 1 ? "atrasado" : "atrasados"}` : contatos[0] ? (contatos[0].data === hojeIso ? "Próximo: hoje" : `Próximo: ${diaComSemana(contatos[0].data)}`) : "Nenhum retorno na agenda",
+      cor: "neutro",
+      detalheCritico: contatosAtrasados > 0,
+    });
     const venda = (id: number) => `/contratos/${id}?voltar=/`;
     const faturado = vendasDoMes.reduce((t, c) => t.plus(c.valor_vendido.toFixed(2)), new Decimal(0));
     // Recebido do mês pela data do pagamento: principal + encargos, menos
@@ -532,20 +561,6 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
       href: venda(c.id),
     }));
     const quadrosComercial: Quadro[] = [
-      {
-        id: "follow-ups",
-        titulo: "Follow-ups",
-        cor: atrasados ? "critico" : followups.length ? "atencao" : "neutro",
-        valor: atrasados ? `${atrasados} ${atrasados === 1 ? "atrasado" : "atrasados"}` : undefined,
-        itens: followups.map((x) => ({
-          chave: x.l.id,
-          nome: x.l.nome,
-          detalhe: x.v.prazo?.prazo === "hoje" ? `Hoje · ${x.v.origem}` : `Atrasado ${x.v.prazo!.dias} ${x.v.prazo!.dias === 1 ? "dia" : "dias"} · ${x.v.origem}`,
-          href: lead(x.l.id),
-        })),
-        href: "/comercial?etapa=follow_up",
-        vazio: "Nenhum follow-up atrasado ou para hoje.",
-      },
       {
         id: "vendas-mes",
         titulo: "Total de vendas este mês",
@@ -586,5 +601,5 @@ export async function carregarDemandas(usuario: UsuarioAtual, hoje: Date): Promi
   }
 
   eventos.sort((a, b) => a.data.localeCompare(b.data) || ORDEM_TEMAS.indexOf(a.tema) - ORDEM_TEMAS.indexOf(b.tema) || a.nome.localeCompare(b.nome, "pt-BR"));
-  return { temas, eventos };
+  return { temas, eventos, resumo, filtrosTroca };
 }

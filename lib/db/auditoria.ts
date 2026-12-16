@@ -59,6 +59,7 @@ const TABELAS: Record<Prisma.ModelName, string> = {
   Prorrogacao: "prorrogacoes",
   Objecao: "objecoes",
   LeadObjecao: "leads_objecoes",
+  DemandaConcluida: "demandas_concluidas",
   Auditoria: "auditoria",
   RegistroAcesso: "registros_acesso",
 };
